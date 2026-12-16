@@ -12,6 +12,12 @@ import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
+from sklearn.compose import ColumnTransformer
+from sklearn.ensemble import GradientBoostingRegressor
+from sklearn.impute import SimpleImputer
+from sklearn.model_selection import train_test_split
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
 st.set_page_config(
     page_title="Biomass Gasification Syngas Predictor | UET Lahore",
@@ -22,7 +28,7 @@ st.set_page_config(
 # ---------------------------------------------------------------------------
 # Exact feature names expected by the Stage 2 ColumnTransformer pipeline
 # ---------------------------------------------------------------------------
-FEATURE_COLS = [
+NUMERIC_FEATURES = [
     "Ultimate analysis (wt.%, dry basis) | C",
     "Ultimate analysis (wt.%, dry basis) | H",
     "Ultimate analysis (wt.%, dry basis) | N",
@@ -34,8 +40,9 @@ FEATURE_COLS = [
     "Proximate analysis (wt. %) | Fixed carbon",
     "Gasifier conditions | Temperature (°C)",
     "Gasifier conditions | S/B",
-    "Gasifier conditions | Gasifier type",
 ]
+CATEGORICAL_FEATURES = ["Gasifier conditions | Gasifier type"]
+FEATURE_COLS = NUMERIC_FEATURES + CATEGORICAL_FEATURES
 
 PRESETS = {
     "Custom Input": None,
@@ -65,12 +72,63 @@ def find_file(filename: str) -> Path | None:
     return None
 
 
+def _build_preprocessor() -> ColumnTransformer:
+    num_pipe = Pipeline([
+        ("imputer", SimpleImputer(strategy="median")),
+        ("scaler", StandardScaler()),
+    ])
+    cat_pipe = Pipeline([
+        ("imputer", SimpleImputer(strategy="most_frequent")),
+        ("onehot", OneHotEncoder(handle_unknown="ignore")),
+    ])
+    return ColumnTransformer([
+        ("num", num_pipe, NUMERIC_FEATURES),
+        ("cat", cat_pipe, CATEGORICAL_FEATURES),
+    ])
+
+
+def _train_from_excel(excel_path: Path) -> dict:
+    """Train exact Stage 2 GBR bundle cleanly in the current sklearn runtime."""
+    raw_df = pd.read_excel(excel_path, header=[0, 1])
+    raw_df.columns = [
+        f"{str(c0).strip()} | {str(c1).strip()}" if "Unnamed" not in str(c1) else str(c0).strip()
+        for c0, c1 in raw_df.columns
+    ]
+    best_params = dict(learning_rate=0.1, max_depth=2, n_estimators=100, subsample=1.0, random_state=42)
+
+    bundle = {}
+    # Primary H2 model trained on exact Stage 2 80:20 training split
+    h2_col = "Syngas composition (mole %) | H2"
+    df_h2 = raw_df.dropna(subset=[h2_col]).copy()
+    X_tr, _, y_tr, _ = train_test_split(df_h2[FEATURE_COLS], df_h2[h2_col], test_size=0.20, random_state=42)
+    h2_pipe = Pipeline([("preprocessor", _build_preprocessor()), ("model", GradientBoostingRegressor(**best_params))])
+    h2_pipe.fit(X_tr, y_tr)
+    bundle["H2"] = h2_pipe
+
+    # Companion CO, CO2, CH4 models
+    for gas in ["CO", "CO2", "CH4"]:
+        col = f"Syngas composition (mole %) | {gas}"
+        sub = raw_df.dropna(subset=[col]).copy()
+        pipe = Pipeline([("preprocessor", _build_preprocessor()), ("model", GradientBoostingRegressor(**best_params))])
+        pipe.fit(sub[FEATURE_COLS], sub[col])
+        bundle[gas] = pipe
+    return bundle
+
+
 @st.cache_resource
 def load_models():
+    # Try loading pre-trained joblib; fall back to Excel retraining if sklearn/Python versions differ
     bundle_path = find_file("syngas_models_bundle.joblib")
-    if bundle_path is None:
-        return None
-    return joblib.load(bundle_path)
+    if bundle_path is not None:
+        try:
+            return joblib.load(bundle_path)
+        except Exception:
+            pass
+
+    excel_path = find_file("Training dataset (1).xlsx")
+    if excel_path is not None:
+        return _train_from_excel(excel_path)
+    return None
 
 
 def make_input_df(vals: dict) -> pd.DataFrame:
@@ -132,7 +190,7 @@ with st.expander("App Introduction, Capabilities & System Boundaries", expanded=
 bundle = load_models()
 if bundle is None:
     st.error(
-        "`syngas_models_bundle.joblib` not found. Place it in the app root or `stage2_outputs/` folder."
+        "Model weights could not be loaded. Please ensure `Training dataset (1).xlsx` is in the repository root."
     )
     st.stop()
 
