@@ -89,8 +89,16 @@ def _build_preprocessor() -> ColumnTransformer:
 
 def _train_from_dataset(data_path: Path) -> dict:
     """Train exact Stage 2 GBR bundle cleanly in the current sklearn runtime."""
+    raw_df = None
     if data_path.suffix.lower() == ".csv":
-        raw_df = pd.read_csv(data_path, header=[0, 1])
+        for enc in ("utf-8", "cp1252", "latin1"):
+            try:
+                raw_df = pd.read_csv(data_path, header=[0, 1], encoding=enc)
+                break
+            except UnicodeDecodeError:
+                continue
+        if raw_df is None:
+            raw_df = pd.read_csv(data_path, header=[0, 1], encoding="latin1", encoding_errors="replace")
     else:
         raw_df = pd.read_excel(data_path, header=[0, 1])
 
