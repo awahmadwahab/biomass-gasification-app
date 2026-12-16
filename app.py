@@ -91,7 +91,7 @@ def _train_from_dataset(data_path: Path) -> dict:
     """Train exact Stage 2 GBR bundle cleanly in the current sklearn runtime."""
     raw_df = None
     if data_path.suffix.lower() == ".csv":
-        for enc in ("utf-8", "cp1252", "latin1"):
+        for enc in ("utf-8-sig", "utf-8", "cp1252", "latin1"):
             try:
                 raw_df = pd.read_csv(data_path, header=[0, 1], encoding=enc)
                 break
@@ -102,10 +102,24 @@ def _train_from_dataset(data_path: Path) -> dict:
     else:
         raw_df = pd.read_excel(data_path, header=[0, 1])
 
-    raw_df.columns = [
-        f"{str(c0).strip()} | {str(c1).strip()}" if "Unnamed" not in str(c1) else str(c0).strip()
-        for c0, c1 in raw_df.columns
-    ]
+    # Forward-fill merged top-level headers (fixes Unnamed: X_level_0 in CSV exports)
+    flat_cols = []
+    last_c0 = ""
+    for c0, c1 in raw_df.columns:
+        c0_str = str(c0).strip()
+        c1_str = str(c1).strip()
+        if c0_str and "Unnamed" not in c0_str:
+            last_c0 = c0_str
+        col_name = f"{last_c0} | {c1_str}" if (c1_str and "Unnamed" not in c1_str) else last_c0
+        # Normalize common CSV encoding artifacts for °C
+        col_name = col_name.replace("Â°C", "°C").replace("\ufffdC", "°C").replace("(C)", "(°C)")
+        flat_cols.append(col_name)
+    raw_df.columns = flat_cols
+
+    missing = [c for c in FEATURE_COLS if c not in raw_df.columns]
+    if missing:
+        raise KeyError(f"Missing columns: {missing}. Available columns: {list(raw_df.columns)}")
+
     best_params = dict(learning_rate=0.1, max_depth=2, n_estimators=100, subsample=1.0, random_state=42)
 
     bundle = {}
@@ -188,9 +202,9 @@ with st.expander("App Introduction, Capabilities & System Boundaries", expanded=
         **Lower Heating Value (LHV, MJ/Nm³)** for biomass steam gasification using
         tuned **Gradient Boosting Regressors** trained on **103 literature experiments**.
 
-        - **Key Capabilities:** Real-time syngas composition & LHV prediction, $\\text{H}_2/\\text{CO}$ ratio
+- **Key Capabilities:** Real-time syngas composition & LHV prediction, $\\text{H}_2/\\text{CO}$ ratio
           assessment, live temperature & steam-to-biomass ($S/B$) sensitivity sweeps, and diagnostic validation.
-        - **System Boundaries:** Validated for biomass feedstocks within **Temperature: 600–920 °C**,
+- **System Boundaries:** Validated for biomass feedstocks within **Temperature: 600–920 °C**,
           **Steam-to-Biomass ($S/B$): 0.3–3.1**, **Ash: 0.2–15.3 wt.%**, and **Fixed-Bed (`fix`)** or
           **Fluidized-Bed (`fluid`)** steam gasifiers.
         """
@@ -359,21 +373,21 @@ with tab_chem:
     st.markdown(
         """
         ### Connecting ML Behavior to Gasification Principles
-        1. **Temperature Dominance (Top Permutation Driver, +3.30 mole % RMSE):**
+1. **Temperature Dominance (Top Permutation Driver, +3.30 mole % RMSE):**
            Higher gasifier temperatures favor **endothermic** H₂-producing reactions—specifically primary char-steam
            gasification ($\\text{C} + \\text{H}_2\\text{O} \\rightarrow \\text{CO} + \\text{H}_2,\\; \\Delta H^\\circ = +131\\text{ kJ/mol}$),
            methane steam reforming ($\\text{CH}_4 + \\text{H}_2\\text{O} \\rightarrow \\text{CO} + 3\\text{H}_2,\\; \\Delta H^\\circ = +206\\text{ kJ/mol}$),
            and thermal tar cracking. Consequently, both $\\text{H}_2$ yield and gas quality rise strongly above 750 °C.
-        2. **Steam-to-Biomass Ratio ($S/B$) & Water-Gas Shift:**
+2. **Steam-to-Biomass Ratio ($S/B$) & Water-Gas Shift:**
            Increasing $S/B$ raises steam partial pressure, driving the **Water-Gas Shift (WGS)** equilibrium
            ($\\text{CO} + \\text{H}_2\\text{O} \\rightleftharpoons \\text{CO}_2 + \\text{H}_2,\\; \\Delta H^\\circ = -41\\text{ kJ/mol}$)
            to convert $\\text{CO}$ into additional $\\text{H}_2$ and $\\text{CO}_2$. Beyond $S/B \\approx 1.8\\text{–}2.0$,
            excess steam cools the reactor bed and yields diminishing marginal $\\text{H}_2$ gains.
-        3. **Feedstock Carbon & Volatile Matter:**
+3. **Feedstock Carbon & Volatile Matter:**
            Ultimate Carbon (`C`) sets the stoichiometric carbon pool available for reforming and Boudouard
            ($\\text{C} + \\text{CO}_2 \\rightleftharpoons 2\\text{CO}$) pathways, while high Volatile Matter promotes
            rapid devolatilization into light hydrocarbons that crack into $\\text{H}_2$ and $\\text{CO}$.
-        4. **Why Nonlinear Gradient Boosting Outperforms Linear Regression:**
+4. **Why Nonlinear Gradient Boosting Outperforms Linear Regression:**
            Coupled equilibrium shifts and fixed-bed vs. fluidized-bed heat/mass transfer regimes create
            nonlinear interactions that OLS cannot represent, explaining the **9.55% RMSE** and **19.82% MAE**
            reduction achieved by the optimized GBR model ($R^2 = 0.7059$).
