@@ -19,14 +19,112 @@ from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
+# ---------------------------------------------------------------------------
+# PAGE CONFIGURATION & CUSTOM STYLING
+# ---------------------------------------------------------------------------
 st.set_page_config(
     page_title="Biomass Gasification Syngas Predictor | UET Lahore",
     page_icon="⚗️",
     layout="wide",
+    initial_sidebar_state="expanded",
+)
+
+st.markdown(
+    """
+    <style>
+    /* Tighten top padding for a true dashboard feel */
+    .block-container {
+        padding-top: 1.4rem;
+        padding-bottom: 2rem;
+    }
+
+    /* Hero Banner */
+    .hero-card {
+        background: linear-gradient(135deg, rgba(16, 185, 129, 0.14) 0%, rgba(14, 165, 233, 0.12) 100%);
+        border: 1px solid rgba(16, 185, 129, 0.30);
+        border-radius: 14px;
+        padding: 1.25rem 1.5rem;
+        margin-bottom: 1.1rem;
+    }
+    .hero-uni {
+        font-size: 0.78rem;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: #10B981;
+        margin-bottom: 0.25rem;
+    }
+    .hero-title {
+        font-size: 1.75rem;
+        font-weight: 800;
+        line-height: 1.2;
+        margin: 0 0 0.35rem 0;
+    }
+    .hero-sub {
+        font-size: 0.88rem;
+        opacity: 0.85;
+        margin-bottom: 0.75rem;
+    }
+    .badge-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.45rem;
+    }
+    .sys-badge {
+        background: rgba(255, 255, 255, 0.07);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        border-radius: 999px;
+        padding: 0.2rem 0.65rem;
+        font-size: 0.76rem;
+        font-weight: 500;
+    }
+
+    /* KPI Metric Cards */
+    div[data-testid="stMetric"] {
+        background: rgba(255, 255, 255, 0.03);
+        border: 1px solid rgba(255, 255, 255, 0.10);
+        border-top: 3px solid #10B981;
+        border-radius: 10px;
+        padding: 0.75rem 0.9rem;
+    }
+    div[data-testid="stMetric"] label {
+        font-size: 0.80rem !important;
+        font-weight: 600 !important;
+        opacity: 0.82;
+    }
+    div[data-testid="stMetricValue"] {
+        font-size: 1.55rem !important;
+        font-weight: 700 !important;
+    }
+
+    /* Sidebar compactness */
+    section[data-testid="stSidebar"] .block-container {
+        padding-top: 1.2rem;
+    }
+    .sum-pill {
+        font-size: 0.78rem;
+        padding: 0.3rem 0.6rem;
+        border-radius: 6px;
+        margin-top: 0.25rem;
+        margin-bottom: 0.6rem;
+    }
+    .sum-ok {
+        background: rgba(16, 185, 129, 0.14);
+        border: 1px solid rgba(16, 185, 129, 0.35);
+        color: #34D399;
+    }
+    .sum-warn {
+        background: rgba(245, 158, 11, 0.14);
+        border: 1px solid rgba(245, 158, 11, 0.35);
+        color: #FBBF24;
+    }
+    </style>
+    """,
+    unsafe_allow_html=True,
 )
 
 # ---------------------------------------------------------------------------
-# Exact feature names expected by the Stage 2 ColumnTransformer pipeline
+# EXACT FEATURE NAMES EXPECTED BY STAGE 2 PIPELINE
 # ---------------------------------------------------------------------------
 NUMERIC_FEATURES = [
     "Ultimate analysis (wt.%, dry basis) | C",
@@ -45,25 +143,37 @@ CATEGORICAL_FEATURES = ["Gasifier conditions | Gasifier type"]
 FEATURE_COLS = NUMERIC_FEATURES + CATEGORICAL_FEATURES
 
 PRESETS = {
-    "Custom Input": None,
     "Wood Sawdust (Fluidized Bed, 800 °C)": {
         "C": 48.9, "H": 5.4, "N": 0.25, "S": 0.10, "O": 39.7, "Ash": 5.65,
         "Moisture": 8.0, "VM": 79.9, "FC": 14.45,
         "Temp": 800, "SB": 1.16, "Type": "fluid",
-    },
-    "Rice Husk (Fixed Bed, 750 °C)": {
-        "C": 38.5, "H": 5.2, "N": 0.55, "S": 0.12, "O": 37.6, "Ash": 18.0,
-        "Moisture": 9.5, "VM": 65.2, "FC": 16.8,
-        "Temp": 750, "SB": 1.00, "Type": "fix",
     },
     "Pine Pellets (High-Temp Steam, 850 °C)": {
         "C": 50.8, "H": 6.1, "N": 0.15, "S": 0.05, "O": 41.9, "Ash": 1.0,
         "Moisture": 6.5, "VM": 82.0, "FC": 17.0,
         "Temp": 850, "SB": 1.50, "Type": "fluid",
     },
+    "Rice Husk (Fixed Bed, 750 °C)": {
+        "C": 38.5, "H": 5.2, "N": 0.55, "S": 0.12, "O": 37.6, "Ash": 18.0,
+        "Moisture": 9.5, "VM": 65.2, "FC": 16.8,
+        "Temp": 750, "SB": 1.00, "Type": "fix",
+    },
+    "Custom Feedstock": None,
+}
+
+# Colorblind-safe, high-contrast palette
+COLORS = {
+    "H2": "#10B981",   # Emerald
+    "CO": "#F59E0B",   # Amber
+    "CO2": "#94A3B8",  # Cool Slate
+    "CH4": "#8B5CF6",  # Violet
+    "LHV": "#F43F5E",  # Rose / Coral
 }
 
 
+# ---------------------------------------------------------------------------
+# MODEL LOADING & INFERENCE HELPERS
+# ---------------------------------------------------------------------------
 def find_file(filename: str) -> Path | None:
     """Locate artifact either in root directory or stage2_outputs/."""
     for candidate in [Path(filename), Path("stage2_outputs") / filename]:
@@ -102,7 +212,6 @@ def _train_from_dataset(data_path: Path) -> dict:
     else:
         raw_df = pd.read_excel(data_path, header=[0, 1])
 
-    # Forward-fill merged top-level headers (fixes Unnamed: X_level_0 in CSV exports)
     flat_cols = []
     last_c0 = ""
     for c0, c1 in raw_df.columns:
@@ -111,7 +220,6 @@ def _train_from_dataset(data_path: Path) -> dict:
         if c0_str and "Unnamed" not in c0_str:
             last_c0 = c0_str
         col_name = f"{last_c0} | {c1_str}" if (c1_str and "Unnamed" not in c1_str) else last_c0
-        # Normalize common CSV encoding artifacts for °C
         col_name = col_name.replace("Â°C", "°C").replace("\ufffdC", "°C").replace("(C)", "(°C)")
         flat_cols.append(col_name)
     raw_df.columns = flat_cols
@@ -181,70 +289,107 @@ def predict_syngas(bundle: dict, df_in: pd.DataFrame) -> dict:
         + 0.3581 * preds.get("CH4", 0.0)
     )
     h2_co = preds.get("H2", 0.0) / max(preds.get("CO", 1e-6), 1e-6)
-    return {**preds, "LHV": lhv, "H2_CO": h2_co}
+    comb_total = preds.get("H2", 0.0) + preds.get("CO", 0.0) + preds.get("CH4", 0.0)
+    return {**preds, "LHV": lhv, "H2_CO": h2_co, "Combustible": comb_total}
 
 
 # ---------------------------------------------------------------------------
-# 1. APP INTRODUCTION & SYSTEM BOUNDARIES
+# 1. HERO HEADER & SYSTEM BOUNDARIES
 # ---------------------------------------------------------------------------
-st.title("Biomass Steam Gasification Syngas & LHV Predictor")
-st.caption(
-    "Department of Chemical Engineering, UET Lahore | "
-    "Group: Muhammad Zain (2023-CH-268) & Hamna Mazher (2023-CH-240) | "
-    "Submitted to: Dr. Zohaib Atiq"
+st.markdown(
+    """
+    <div class="hero-card">
+        <div class="hero-uni">Department of Chemical Engineering • UET Lahore</div>
+        <div class="hero-title">⚗️ Biomass Steam Gasification Syngas &amp; LHV Predictor</div>
+        <div class="hero-sub">
+            <strong>Group:</strong> Muhammad Zain (2023-CH-268) &amp; Hamna Mazher (2023-CH-240) &nbsp;|&nbsp;
+            <strong>Submitted to:</strong> Dr. Zohaib Atiq
+        </div>
+        <div class="badge-row">
+            <span class="sys-badge">🤖 Tuned GBR (N = 103 Experiments)</span>
+            <span class="sys-badge">🌡️ Temp: 600–920 °C</span>
+            <span class="sys-badge">💧 S/B Ratio: 0.3–3.1 kg/kg</span>
+            <span class="sys-badge">🪨 Ash: 0.2–15.3 wt.%</span>
+            <span class="sys-badge">🏭 Fluidized &amp; Fixed Bed</span>
+        </div>
+    </div>
+    """,
+    unsafe_allow_html=True,
 )
 
-with st.expander("App Introduction, Capabilities & System Boundaries", expanded=True):
+with st.expander("ℹ️ Model Scope, Thermodynamic Basis & System Boundaries", expanded=False):
     st.markdown(
         """
-        This end-to-end machine learning tool predicts **dry syngas composition**
-        ($\\text{H}_2$, $\\text{CO}$, $\\text{CO}_2$, $\\text{CH}_4$ in mole %) and
-        **Lower Heating Value (LHV, MJ/Nm³)** for biomass steam gasification using
-        tuned **Gradient Boosting Regressors** trained on **103 literature experiments**.
-
-- **Key Capabilities:** Real-time syngas composition & LHV prediction, $\\text{H}_2/\\text{CO}$ ratio
-          assessment, live temperature & steam-to-biomass ($S/B$) sensitivity sweeps, and diagnostic validation.
-- **System Boundaries:** Validated for biomass feedstocks within **Temperature: 600–920 °C**,
-          **Steam-to-Biomass ($S/B$): 0.3–3.1**, **Ash: 0.2–15.3 wt.%**, and **Fixed-Bed (`fix`)** or
-          **Fluidized-Bed (`fluid`)** steam gasifiers.
+        - **Predictive Architecture:** Four independent **Gradient Boosting Regressors** (`max_depth=2`, `n_estimators=100`, `lr=0.1`) trained on 103 peer-reviewed biomass steam gasification experiments to predict dry syngas molar composition ($\text{H}_2$, $\text{CO}$, $\text{CO}_2$, $\text{CH}_4$).
+        - **Thermodynamic LHV Calculation:** Lower Heating Value at STP ($\text{MJ/Nm}^3$) is computed directly from combustible gas fractions:
+          $$\\text{LHV} = 0.1078\\,y_{\\text{H}_2} + 0.1263\\,y_{\\text{CO}} + 0.3581\\,y_{\\text{CH}_4}$$
+        - **Validated Domain:** Biomass feedstocks within **600–920 °C**, **$S/B = 0.3\\text{–}3.1$**, **Ash = 0.2–15.3 wt.%**, operating in **Fluidized-Bed (`fluid`)** or **Fixed-Bed (`fix`)** steam gasifiers.
         """
     )
 
 bundle = load_models()
 if bundle is None:
     st.error(
-        "Model weights could not be loaded. Please ensure `Training dataset (1).xlsx` or `Training dataset (1).csv` is in the repository root."
+        "Model weights could not be loaded. Ensure `Training dataset (1).xlsx` or `Training dataset (1).csv` is in the repository root."
     )
     st.stop()
 
 # ---------------------------------------------------------------------------
-# 2. INTERACTIVE UNIT-LABELED USER INPUTS (SIDEBAR)
+# 2. COMPACT SIDEBAR INPUTS WITH STOICHIOMETRIC & BOUNDARY CHECKS
 # ---------------------------------------------------------------------------
-st.sidebar.header("Process & Feedstock Inputs")
-preset_choice = st.sidebar.selectbox("Load Feedstock Preset", list(PRESETS.keys()), index=1)
+st.sidebar.markdown("## 🎛️ Process & Feedstock")
+preset_choice = st.sidebar.selectbox("Feedstock Preset", list(PRESETS.keys()), index=0)
 defaults = PRESETS[preset_choice] or PRESETS["Wood Sawdust (Fluidized Bed, 800 °C)"]
 
-st.sidebar.subheader("Gasifier Operating Conditions")
-temp_c = st.sidebar.slider("Temperature (°C)", 600, 920, int(defaults["Temp"]), step=10)
-sb_ratio = st.sidebar.slider("Steam-to-Biomass Ratio, S/B (kg/kg)", 0.30, 3.10, float(defaults["SB"]), step=0.05)
-gasifier_type = st.sidebar.selectbox(
-    "Gasifier Type", ["fluid", "fix"],
+st.sidebar.markdown("### 1. Gasifier Operating Conditions")
+temp_c = st.sidebar.slider("Reactor Temperature (°C)", 600, 920, int(defaults["Temp"]), step=10)
+sb_ratio = st.sidebar.slider("Steam-to-Biomass, S/B (kg/kg)", 0.30, 3.10, float(defaults["SB"]), step=0.05)
+gasifier_type = st.sidebar.radio(
+    "Reactor Configuration",
+    ["fluid", "fix"],
     index=0 if defaults["Type"] == "fluid" else 1,
+    horizontal=True,
     format_func=lambda x: "Fluidized Bed (fluid)" if x == "fluid" else "Fixed Bed (fix)",
 )
 
-st.sidebar.subheader("Ultimate Analysis (wt.%, dry basis)")
-c_wt = st.sidebar.number_input("Carbon, C (wt.%)", 30.0, 60.0, float(defaults["C"]), step=0.5)
-h_wt = st.sidebar.number_input("Hydrogen, H (wt.%)", 3.0, 8.0, float(defaults["H"]), step=0.1)
-o_wt = st.sidebar.number_input("Oxygen, O (wt.%)", 25.0, 55.0, float(defaults["O"]), step=0.5)
-n_wt = st.sidebar.number_input("Nitrogen, N (wt.%)", 0.0, 10.0, float(defaults["N"]), step=0.05)
-s_wt = st.sidebar.number_input("Sulfur, S (wt.%)", 0.0, 1.0, float(defaults["S"]), step=0.02)
-ash_wt = st.sidebar.number_input("Ash (wt.%)", 0.0, 20.0, float(defaults["Ash"]), step=0.2)
+st.sidebar.markdown("### 2. Ultimate Analysis (wt.%, dry)")
+u1, u2 = st.sidebar.columns(2)
+with u1:
+    c_wt = st.number_input("Carbon, C", 30.0, 60.0, float(defaults["C"]), step=0.5)
+    o_wt = st.number_input("Oxygen, O", 25.0, 55.0, float(defaults["O"]), step=0.5)
+    s_wt = st.number_input("Sulfur, S", 0.0, 1.0, float(defaults["S"]), step=0.02)
+with u2:
+    h_wt = st.number_input("Hydrogen, H", 3.0, 8.0, float(defaults["H"]), step=0.1)
+    n_wt = st.number_input("Nitrogen, N", 0.0, 10.0, float(defaults["N"]), step=0.05)
+    ash_wt = st.number_input("Ash", 0.0, 20.0, float(defaults["Ash"]), step=0.2)
 
-st.sidebar.subheader("Proximate Analysis (wt.%)")
-moist_wt = st.sidebar.number_input("Moisture (wt.%)", 0.0, 15.0, float(defaults["Moisture"]), step=0.5)
-vm_wt = st.sidebar.number_input("Volatile Matter (wt.%)", 50.0, 90.0, float(defaults["VM"]), step=0.5)
-fc_wt = st.sidebar.number_input("Fixed Carbon (wt.%)", 5.0, 30.0, float(defaults["FC"]), step=0.5)
+ult_sum = c_wt + h_wt + o_wt + n_wt + s_wt + ash_wt
+ult_cls = "sum-ok" if 98.0 <= ult_sum <= 102.0 else "sum-warn"
+st.sidebar.markdown(
+    f'<div class="sum-pill {ult_cls}">Ultimate Dry Sum: <strong>{ult_sum:.2f} wt.%</strong> '
+    f'{"✓" if 98.0 <= ult_sum <= 102.0 else "(Target ≈ 100%)"}</div>',
+    unsafe_allow_html=True,
+)
+
+st.sidebar.markdown("### 3. Proximate Analysis (wt.%)")
+p1, p2 = st.sidebar.columns(2)
+with p1:
+    moist_wt = st.number_input("Moisture", 0.0, 15.0, float(defaults["Moisture"]), step=0.5)
+    fc_wt = st.number_input("Fixed Carbon", 5.0, 30.0, float(defaults["FC"]), step=0.5)
+with p2:
+    vm_wt = st.number_input("Volatile Matter", 50.0, 90.0, float(defaults["VM"]), step=0.5)
+
+dry_prox_sum = vm_wt + fc_wt + ash_wt
+prox_cls = "sum-ok" if 97.0 <= dry_prox_sum <= 103.0 else "sum-warn"
+st.sidebar.markdown(
+    f'<div class="sum-pill {prox_cls}">Dry Proximate (VM+FC+Ash): <strong>{dry_prox_sum:.1f}%</strong></div>',
+    unsafe_allow_html=True,
+)
+
+if ash_wt > 15.3:
+    st.sidebar.warning(
+        f"⚠️ Ash ({ash_wt:.1f} wt.%) exceeds the validated 0.2–15.3 wt.% training range; treat predictions as extrapolation."
+    )
 
 user_vals = {
     "C": c_wt, "H": h_wt, "N": n_wt, "S": s_wt, "O": o_wt, "Ash": ash_wt,
@@ -253,143 +398,274 @@ user_vals = {
 }
 
 # ---------------------------------------------------------------------------
-# 3. LIVE MODEL PREDICTIONS
+# 3. LIVE SYNGAS PREDICTIONS & KPI CARDS
 # ---------------------------------------------------------------------------
-st.header("Live Syngas Predictions")
-input_df = make_input_df(user_vals)
-res = predict_syngas(bundle, input_df)
+head_l, head_r = st.columns([3, 1])
+with head_l:
+    st.subheader("📊 Live Syngas Predictions")
+with head_r:
+    input_df = make_input_df(user_vals)
+    res = predict_syngas(bundle, input_df)
+    export_df = pd.DataFrame([{
+        "Preset": preset_choice,
+        "Reactor_Type": gasifier_type,
+        "Temperature_C": temp_c,
+        "SB_Ratio": sb_ratio,
+        "H2_mol_pct": round(res["H2"], 3),
+        "CO_mol_pct": round(res["CO"], 3),
+        "CO2_mol_pct": round(res["CO2"], 3),
+        "CH4_mol_pct": round(res["CH4"], 3),
+        "LHV_MJ_Nm3": round(res["LHV"], 3),
+        "H2_CO_Ratio": round(res["H2_CO"], 3),
+    }])
+    st.download_button(
+        "⬇️ Export Run (CSV)",
+        data=export_df.to_csv(index=False).encode("utf-8"),
+        file_name="syngas_prediction_report.csv",
+        mime="text/csv",
+        use_container_width=True,
+    )
 
 m1, m2, m3, m4, m5, m6 = st.columns(6)
-m1.metric("H₂ (mole %)", f"{res['H2']:.2f}")
-m2.metric("CO (mole %)", f"{res['CO']:.2f}")
-m3.metric("CO₂ (mole %)", f"{res['CO2']:.2f}")
-m4.metric("CH₄ (mole %)", f"{res['CH4']:.2f}")
-m5.metric("Syngas LHV (MJ/Nm³)", f"{res['LHV']:.2f}")
-m6.metric("H₂ / CO Molar Ratio", f"{res['H2_CO']:.2f}")
+m1.metric("H₂ (mole %)", f"{res['H2']:.2f}", help="Hydrogen dry molar concentration")
+m2.metric("CO (mole %)", f"{res['CO']:.2f}", help="Carbon monoxide dry molar concentration")
+m3.metric("CO₂ (mole %)", f"{res['CO2']:.2f}", help="Carbon dioxide dry molar concentration")
+m4.metric("CH₄ (mole %)", f"{res['CH4']:.2f}", help="Methane dry molar concentration")
+m5.metric("Syngas LHV", f"{res['LHV']:.2f} MJ/Nm³", help="Lower Heating Value at STP")
+m6.metric("H₂ / CO Ratio", f"{res['H2_CO']:.2f}", help="Molar ratio governing downstream synthesis")
 
-col_chart, col_note = st.columns([2, 1])
+st.markdown("")
+
+# ---------------------------------------------------------------------------
+# 4. VISUAL COMPOSITION & PROCESS QUALITY ASSESSMENT
+# ---------------------------------------------------------------------------
+col_chart, col_note = st.columns([1.65, 1], gap="medium")
+
 with col_chart:
-    gases = ["H2", "CO", "CO2", "CH4"]
-    fig_bar = go.Figure(
-        data=[go.Bar(
-            x=["H₂", "CO", "CO₂", "CH₄"],
-            y=[res[g] for g in gases],
-            text=[f"{res[g]:.1f}%" for g in gases],
-            textposition="auto",
-            marker_color=["#1f77b4", "#ff7f0e", "#7f7f7f", "#2ca02c"],
-        )]
-    )
-    fig_bar.update_layout(
-        title="Predicted Dry Syngas Composition (mole %)",
-        yaxis_title="Concentration (mole %)",
-        height=340,
-        margin=dict(l=20, r=20, t=45, b=20),
-    )
-    st.plotly_chart(fig_bar, use_container_width=True)
+    with st.container(border=True):
+        gases = ["H2", "CO", "CO2", "CH4"]
+        y_vals = [res[g] for g in gases]
+        fig_bar = go.Figure(
+            data=[
+                go.Bar(
+                    x=["H₂", "CO", "CO₂", "CH₄"],
+                    y=y_vals,
+                    text=[f"<b>{v:.1f}%</b>" for v in y_vals],
+                    textposition="outside",
+                    cliponaxis=False,
+                    marker=dict(
+                        color=[COLORS["H2"], COLORS["CO"], COLORS["CO2"], COLORS["CH4"]],
+                        line=dict(width=0),
+                    ),
+                    width=0.52,
+                )
+            ]
+        )
+        fig_bar.update_layout(
+            title=dict(text="Predicted Dry Syngas Composition (mole %)", font=dict(size=15)),
+            yaxis=dict(
+                title="Concentration (mole %)",
+                range=[0, max(y_vals) * 1.22 + 2],
+                gridcolor="rgba(255,255,255,0.08)",
+                zerolinecolor="rgba(255,255,255,0.15)",
+            ),
+            xaxis=dict(title="Gas Species"),
+            paper_bgcolor="rgba(0,0,0,0)",
+            plot_bgcolor="rgba(0,0,0,0)",
+            height=330,
+            margin=dict(l=15, r=15, t=48, b=15),
+        )
+        st.plotly_chart(fig_bar, use_container_width=True)
 
 with col_note:
-    st.subheader("Process Quality Assessment")
-    if res["H2_CO"] >= 2.0:
-        st.success(f"High H₂/CO ({res['H2_CO']:.2f}) — suitable for methanol / Fischer–Tropsch synthesis or H₂ recovery.")
-    elif res["H2_CO"] >= 1.0:
-        st.info(f"Moderate H₂/CO ({res['H2_CO']:.2f}) — balanced syngas for power generation or fuel synthesis.")
-    else:
-        st.warning(f"Low H₂/CO ({res['H2_CO']:.2f}) — CO-rich syngas; increasing S/B or Temperature can boost H₂.")
-    st.caption(
-        "LHV is computed thermodynamically at STP from predicted combustible fractions: "
-        "LHV = 0.1078·H₂ + 0.1263·CO + 0.3581·CH₄ (MJ/Nm³)."
-    )
+    with st.container(border=True):
+        st.markdown("#### 🧪 Process Quality Assessment")
+        if res["H2_CO"] >= 2.0:
+            st.success(
+                f"**Synthesis-Ready Syngas ($\text{{H}}_2/\text{{CO}} = {res['H2_CO']:.2f}$):** "
+                "Ideal stoichiometry for **methanol synthesis**, **Fischer–Tropsch liquids**, or **PSA $\text{H}_2$ recovery**."
+            )
+        elif res["H2_CO"] >= 1.0:
+            st.info(
+                f"**Balanced Syngas ($\text{{H}}_2/\text{{CO}} = {res['H2_CO']:.2f}$):** "
+                "Well-suited for **IGCC gas turbines**, **SOFC fuel cells**, or **oxo-alcohol synthesis**."
+            )
+        else:
+            st.warning(
+                f"**CO-Rich Syngas ($\text{{H}}_2/\text{{CO}} = {res['H2_CO']:.2f}$):** "
+                "Suitable for direct combustion/heating; raise **$S/B$** or **Temperature** to drive Water-Gas Shift toward $\text{H}_2$."
+            )
+
+        q1, q2 = st.columns(2)
+        q1.metric("Combustible Gas", f"{res['Combustible']:.1f}%", help="H₂ + CO + CH₄ sum")
+        q2.metric("Reactor Regime", "Fluidized" if gasifier_type == "fluid" else "Fixed Bed", help=f"At {temp_c} °C, S/B={sb_ratio:.2f}")
+
+        st.caption(
+            "**STP Heating Value Basis:** $\\text{LHV} = 0.1078\\,\\text{H}_2 + 0.1263\\,\\text{CO} + 0.3581\\,\\text{CH}_4\\;(\\text{MJ/Nm}^3)$"
+        )
 
 # ---------------------------------------------------------------------------
-# 4. ENGINEERING ANALYSIS & INTERPRETATION (CLO-3)
+# 5. ENGINEERING ANALYSIS & INTERPRETATION (CLO-3)
 # ---------------------------------------------------------------------------
-st.header("Engineering Analysis & Chemical Interpretation")
+st.markdown("### 🔬 Engineering Analysis & Chemical Interpretation")
 tab_sens, tab_diag, tab_chem = st.tabs([
-    "Live Sensitivity Trends",
-    "Stage 2 Model Diagnostics",
-    "Chemical Engineering Interpretation",
+    "📈 Live Sensitivity Sweeps",
+    "🎯 Stage 2 Model Diagnostics",
+    "⚗️ Reaction Engineering Interpretation",
 ])
 
 with tab_sens:
-    c_t, c_sb = st.columns(2)
+    c_t, c_sb = st.columns(2, gap="medium")
+
     with c_t:
-        temps = np.linspace(650, 920, 28)
-        t_h2, t_lhv = [], []
-        for t in temps:
-            v = {**user_vals, "Temp": float(t)}
-            r = predict_syngas(bundle, make_input_df(v))
-            t_h2.append(r["H2"])
-            t_lhv.append(r["LHV"])
-        fig_t = go.Figure()
-        fig_t.add_trace(go.Scatter(x=temps, y=t_h2, mode="lines+markers", name="H₂ (mole %)"))
-        fig_t.add_trace(go.Scatter(x=temps, y=t_lhv, mode="lines", name="LHV (MJ/Nm³)", yaxis="y2"))
-        fig_t.add_vline(x=temp_c, line_dash="dash", line_color="red")
-        fig_t.update_layout(
-            title="Effect of Gasifier Temperature (Current Feedstock)",
-            xaxis_title="Temperature (°C)",
-            yaxis=dict(title="H₂ (mole %)"),
-            yaxis2=dict(title="LHV (MJ/Nm³)", overlaying="y", side="right"),
-            height=360,
-        )
-        st.plotly_chart(fig_t, use_container_width=True)
+        with st.container(border=True):
+            temps = np.linspace(650, 920, 28)
+            t_h2, t_lhv = [], []
+            for t in temps:
+                r = predict_syngas(bundle, make_input_df({**user_vals, "Temp": float(t)}))
+                t_h2.append(r["H2"])
+                t_lhv.append(r["LHV"])
+
+            fig_t = go.Figure()
+            fig_t.add_trace(
+                go.Scatter(
+                    x=temps,
+                    y=t_h2,
+                    mode="lines+markers",
+                    name="H₂ (mole %)",
+                    line=dict(color=COLORS["H2"], width=2.8),
+                    marker=dict(size=5),
+                )
+            )
+            fig_t.add_trace(
+                go.Scatter(
+                    x=temps,
+                    y=t_lhv,
+                    mode="lines+markers",
+                    name="LHV (MJ/Nm³)",
+                    yaxis="y2",
+                    line=dict(color=COLORS["LHV"], width=2.5, dash="dot"),
+                    marker=dict(size=5, symbol="diamond"),
+                )
+            )
+            fig_t.add_vline(
+                x=temp_c,
+                line_dash="dash",
+                line_color="#38BDF8",
+                annotation_text=f" Current: {temp_c} °C",
+                annotation_position="top left",
+                annotation_font_color="#38BDF8",
+            )
+            fig_t.update_layout(
+                title=dict(text="Effect of Gasifier Temperature", font=dict(size=15)),
+                xaxis=dict(title="Temperature (°C)", gridcolor="rgba(255,255,255,0.08)"),
+                yaxis=dict(
+                    title=dict(text="H₂ (mole %)", font=dict(color=COLORS["H2"])),
+                    gridcolor="rgba(255,255,255,0.08)",
+                ),
+                yaxis2=dict(
+                    title=dict(text="LHV (MJ/Nm³)", font=dict(color=COLORS["LHV"])),
+                    overlaying="y",
+                    side="right",
+                    showgrid=False,
+                ),
+                legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
+                hovermode="x unified",
+                paper_bgcolor="rgba(0,0,0,0)",
+                plot_bgcolor="rgba(0,0,0,0)",
+                height=370,
+                margin=dict(l=15, r=15, t=60, b=15),
+            )
+            st.plotly_chart(fig_t, use_container_width=True)
 
     with c_sb:
-        sbs = np.linspace(0.4, 2.8, 25)
-        s_h2, s_co = [], []
-        for sb in sbs:
-            v = {**user_vals, "SB": float(sb)}
-            r = predict_syngas(bundle, make_input_df(v))
-            s_h2.append(r["H2"])
-            s_co.append(r["CO"])
-        fig_s = go.Figure()
-        fig_s.add_trace(go.Scatter(x=sbs, y=s_h2, mode="lines+markers", name="H₂ (mole %)"))
-        fig_s.add_trace(go.Scatter(x=sbs, y=s_co, mode="lines", name="CO (mole %)"))
-        fig_s.add_vline(x=sb_ratio, line_dash="dash", line_color="red")
-        fig_s.update_layout(
-            title="Effect of Steam-to-Biomass Ratio S/B (Current Feedstock)",
-            xaxis_title="Steam-to-Biomass Ratio, S/B (kg/kg)",
-            yaxis_title="Dry Gas Concentration (mole %)",
-            height=360,
-        )
-        st.plotly_chart(fig_s, use_container_width=True)
+        with st.container(border=True):
+            sbs = np.linspace(0.4, 2.8, 25)
+            s_h2, s_co = [], []
+            for sb in sbs:
+                r = predict_syngas(bundle, make_input_df({**user_vals, "SB": float(sb)}))
+                s_h2.append(r["H2"])
+                s_co.append(r["CO"])
+
+            fig_s = go.Figure()
+            fig_s.add_trace(
+                go.Scatter(
+                    x=sbs,
+                    y=s_h2,
+                    mode="lines+markers",
+                    name="H₂ (mole %)",
+                    line=dict(color=COLORS["H2"], width=2.8),
+                    marker=dict(size=5),
+                )
+            )
+            fig_s.add_trace(
+                go.Scatter(
+                    x=sbs,
+                    y=s_co,
+                    mode="lines+markers",
+                    name="CO (mole %)",
+                    line=dict(color=COLORS["CO"], width=2.5),
+                    marker=dict(size=5, symbol="square"),
+                )
+            )
+            fig_s.add_vline(
+                x=sb_ratio,
+                line_dash="dash",
+                line_color="#38BDF8",
+                annotation_text=f" Current S/B: {sb_ratio:.2f}",
+                annotation_position="top left",
+                annotation_font_color="#38BDF8",
+            )
+            fig_s.update_layout(
+                title=dict(text="Effect of Steam-to-Biomass Ratio (S/B)", font=dict(size=15)),
+                xaxis=dict(title="Steam-to-Biomass Ratio, S/B (kg/kg)", gridcolor="rgba(255,255,255,0.08)"),
+                yaxis=dict(title="Dry Gas Concentration (mole %)", gridcolor="rgba(255,255,255,0.08)"),
+                legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
+                hovermode="x unified",
+                paper_bgcolor="rgba(0,0,0,0)",
+                plot_bgcolor="rgba(0,0,0,0)",
+                height=370,
+                margin=dict(l=15, r=15, t=60, b=15),
+            )
+            st.plotly_chart(fig_s, use_container_width=True)
 
 with tab_diag:
     comp_path = find_file("model_comparison.csv")
     if comp_path:
-        st.subheader("Stage 2 Held-Out Test Performance (H₂ Model)")
-        st.dataframe(pd.read_csv(comp_path), use_container_width=True, hide_index=True)
+        with st.container(border=True):
+            st.markdown("#### Stage 2 Held-Out Test Set Benchmark ($\text{H}_2$ Model)")
+            st.dataframe(pd.read_csv(comp_path), use_container_width=True, hide_index=True)
 
-    d1, d2 = st.columns(2)
+    d1, d2 = st.columns(2, gap="medium")
     parity_img = find_file("parity_and_residual_plots.png")
     perm_img = find_file("permutation_importance.png")
     with d1:
         if parity_img:
-            st.image(str(parity_img), caption="Parity & Residual Plots (Optimized GBR)", use_container_width=True)
+            with st.container(border=True):
+                st.image(str(parity_img), caption="Parity & Residual Plots (Optimized GBR)", use_container_width=True)
     with d2:
         if perm_img:
-            st.image(str(perm_img), caption="Permutation Feature Importance (Test Set)", use_container_width=True)
+            with st.container(border=True):
+                st.image(str(perm_img), caption="Permutation Feature Importance (Held-Out Test Set)", use_container_width=True)
 
 with tab_chem:
-    st.markdown(
-        """
-        ### Connecting ML Behavior to Gasification Principles
-1. **Temperature Dominance (Top Permutation Driver, +3.30 mole % RMSE):**
-           Higher gasifier temperatures favor **endothermic** H₂-producing reactions—specifically primary char-steam
-           gasification ($\\text{C} + \\text{H}_2\\text{O} \\rightarrow \\text{CO} + \\text{H}_2,\\; \\Delta H^\\circ = +131\\text{ kJ/mol}$),
-           methane steam reforming ($\\text{CH}_4 + \\text{H}_2\\text{O} \\rightarrow \\text{CO} + 3\\text{H}_2,\\; \\Delta H^\\circ = +206\\text{ kJ/mol}$),
-           and thermal tar cracking. Consequently, both $\\text{H}_2$ yield and gas quality rise strongly above 750 °C.
-2. **Steam-to-Biomass Ratio ($S/B$) & Water-Gas Shift:**
-           Increasing $S/B$ raises steam partial pressure, driving the **Water-Gas Shift (WGS)** equilibrium
-           ($\\text{CO} + \\text{H}_2\\text{O} \\rightleftharpoons \\text{CO}_2 + \\text{H}_2,\\; \\Delta H^\\circ = -41\\text{ kJ/mol}$)
-           to convert $\\text{CO}$ into additional $\\text{H}_2$ and $\\text{CO}_2$. Beyond $S/B \\approx 1.8\\text{–}2.0$,
-           excess steam cools the reactor bed and yields diminishing marginal $\\text{H}_2$ gains.
-3. **Feedstock Carbon & Volatile Matter:**
-           Ultimate Carbon (`C`) sets the stoichiometric carbon pool available for reforming and Boudouard
-           ($\\text{C} + \\text{CO}_2 \\rightleftharpoons 2\\text{CO}$) pathways, while high Volatile Matter promotes
-           rapid devolatilization into light hydrocarbons that crack into $\\text{H}_2$ and $\\text{CO}$.
-4. **Why Nonlinear Gradient Boosting Outperforms Linear Regression:**
-           Coupled equilibrium shifts and fixed-bed vs. fluidized-bed heat/mass transfer regimes create
-           nonlinear interactions that OLS cannot represent, explaining the **9.55% RMSE** and **19.82% MAE**
-           reduction achieved by the optimized GBR model ($R^2 = 0.7059$).
-        """
-    )
+    with st.container(border=True):
+        st.markdown(
+            """
+            #### Connecting Machine Learning Behavior to Gasification Thermodynamics & Kinetics
+            1. **Temperature Dominance (Top Permutation Driver, +3.30 mole % RMSE):**
+               Higher reactor temperatures drive **endothermic** $\text{H}_2$-forming pathways—primary char-steam gasification
+               ($\\text{C} + \\text{H}_2\\text{O} \\rightarrow \\text{CO} + \\text{H}_2,\\; \\Delta H^\\circ = +131\\text{ kJ/mol}$),
+               methane steam reforming ($\\text{CH}_4 + \\text{H}_2\\text{O} \\rightarrow \\text{CO} + 3\\text{H}_2,\\; \\Delta H^\\circ = +206\\text{ kJ/mol}$),
+               and thermal tar cracking—causing $\text{H}_2$ concentration to climb sharply above $750\\,^\\circ\\text{C}$.
+            2. **Steam-to-Biomass Ratio ($S/B$) & Water-Gas Shift Equilibrium:**
+               Raising $S/B$ increases steam partial pressure, pushing the moderately exothermic **Water-Gas Shift (WGS)** reaction
+               ($\\text{CO} + \\text{H}_2\\text{O} \\rightleftharpoons \\text{CO}_2 + \\text{H}_2,\\; \\Delta H^\\circ = -41\\text{ kJ/mol}$)
+               forward to convert $\text{CO}$ into additional $\text{H}_2$ and $\text{CO}_2$. Above $S/B \\approx 1.8\\text{–}2.0$, excess sensible heat load cools the bed and flattens marginal $\text{H}_2$ gains.
+            3. **Feedstock Carbon & Volatile Matter:**
+               Ultimate Carbon (`C`) governs the stoichiometric carbon pool for steam reforming and Boudouard
+               ($\\text{C} + \\text{CO}_2 \\rightleftharpoons 2\\text{CO}$) pathways, whereas high Volatile Matter accelerates rapid devolatilization into light hydrocarbons that crack into $\text{H}_2$ and $\text{CO}$.
+            4. **Why Nonlinear Gradient Boosting Outperforms Linear Regression:**
+               Coupled equilibrium shifts and fixed-bed vs. fluidized-bed heat/mass transfer regimes create strong feature interactions that OLS cannot capture—explaining the **9.55% RMSE** and **19.82% MAE** error reductions achieved by the tuned GBR model ($R^2 = 0.7059$).
+            """
+        )
