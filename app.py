@@ -87,9 +87,13 @@ def _build_preprocessor() -> ColumnTransformer:
     ])
 
 
-def _train_from_excel(excel_path: Path) -> dict:
+def _train_from_dataset(data_path: Path) -> dict:
     """Train exact Stage 2 GBR bundle cleanly in the current sklearn runtime."""
-    raw_df = pd.read_excel(excel_path, header=[0, 1])
+    if data_path.suffix.lower() == ".csv":
+        raw_df = pd.read_csv(data_path, header=[0, 1])
+    else:
+        raw_df = pd.read_excel(data_path, header=[0, 1])
+
     raw_df.columns = [
         f"{str(c0).strip()} | {str(c1).strip()}" if "Unnamed" not in str(c1) else str(c0).strip()
         for c0, c1 in raw_df.columns
@@ -97,7 +101,6 @@ def _train_from_excel(excel_path: Path) -> dict:
     best_params = dict(learning_rate=0.1, max_depth=2, n_estimators=100, subsample=1.0, random_state=42)
 
     bundle = {}
-    # Primary H2 model trained on exact Stage 2 80:20 training split
     h2_col = "Syngas composition (mole %) | H2"
     df_h2 = raw_df.dropna(subset=[h2_col]).copy()
     X_tr, _, y_tr, _ = train_test_split(df_h2[FEATURE_COLS], df_h2[h2_col], test_size=0.20, random_state=42)
@@ -105,7 +108,6 @@ def _train_from_excel(excel_path: Path) -> dict:
     h2_pipe.fit(X_tr, y_tr)
     bundle["H2"] = h2_pipe
 
-    # Companion CO, CO2, CH4 models
     for gas in ["CO", "CO2", "CH4"]:
         col = f"Syngas composition (mole %) | {gas}"
         sub = raw_df.dropna(subset=[col]).copy()
@@ -117,7 +119,6 @@ def _train_from_excel(excel_path: Path) -> dict:
 
 @st.cache_resource
 def load_models():
-    # Try loading pre-trained joblib; fall back to Excel retraining if sklearn/Python versions differ
     bundle_path = find_file("syngas_models_bundle.joblib")
     if bundle_path is not None:
         try:
@@ -125,9 +126,10 @@ def load_models():
         except Exception:
             pass
 
-    excel_path = find_file("Training dataset (1).xlsx")
-    if excel_path is not None:
-        return _train_from_excel(excel_path)
+    for fname in ["Training dataset (1).xlsx", "Training dataset (1).csv"]:
+        data_path = find_file(fname)
+        if data_path is not None:
+            return _train_from_dataset(data_path)
     return None
 
 
@@ -151,7 +153,6 @@ def make_input_df(vals: dict) -> pd.DataFrame:
 
 def predict_syngas(bundle: dict, df_in: pd.DataFrame) -> dict:
     preds = {gas: max(0.0, float(model.predict(df_in)[0])) for gas, model in bundle.items()}
-    # Standard component LHVs at STP (MJ/Nm3): H2=10.78, CO=12.63, CH4=35.81
     lhv = (
         0.1078 * preds.get("H2", 0.0)
         + 0.1263 * preds.get("CO", 0.0)
@@ -190,7 +191,7 @@ with st.expander("App Introduction, Capabilities & System Boundaries", expanded=
 bundle = load_models()
 if bundle is None:
     st.error(
-        "Model weights could not be loaded. Please ensure `Training dataset (1).xlsx` is in the repository root."
+        "Model weights could not be loaded. Please ensure `Training dataset (1).xlsx` or `Training dataset (1).csv` is in the repository root."
     )
     st.stop()
 
