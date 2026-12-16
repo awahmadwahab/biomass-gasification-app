@@ -6,7 +6,11 @@ Group: Muhammad Zain (2023-CH-268) & Hamna Mazher (2023-CH-240)
 Submitted to: Dr. Zohaib Atiq
 """
 
+from __future__ import annotations
+
+import inspect
 from pathlib import Path
+
 import joblib
 import numpy as np
 import pandas as pd
@@ -20,7 +24,7 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
 # ---------------------------------------------------------------------------
-# PAGE CONFIG & CLEAN ENGINEERING DASHBOARD CSS
+# PAGE CONFIG
 # ---------------------------------------------------------------------------
 st.set_page_config(
     page_title="Biomass Gasification Syngas Predictor | UET Lahore",
@@ -29,337 +33,305 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
-st.markdown(
-    """
-    <style>
-    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap');
-
-    html, body, [class*="css"] {
-        font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-    }
-
-    /* Clean Light-Slate Canvas & White Sidebar */
-    .stApp {
-        background-color: #F1F5F9 !important;
-        color: #0F172A !important;
-    }
-    section[data-testid="stSidebar"] {
-        background-color: #FFFFFF !important;
-        border-right: 1px solid #E2E8F0;
-    }
-    section[data-testid="stSidebar"] * {
-        color: #0F172A;
-    }
-    header[data-testid="stHeader"] {
-        background: rgba(241, 245, 249, 0.85) !important;
-        backdrop-filter: blur(8px);
-    }
-    .block-container {
-        padding-top: 1.35rem;
-        padding-bottom: 2.2rem;
-        max-width: 1440px;
-    }
-
-    /* Sidebar Section Headers */
-    .sb-header {
-        font-size: 0.75rem;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.07em;
-        color: #475569 !important;
-        border-bottom: 1px solid #E2E8F0;
-        padding-bottom: 0.35rem;
-        margin: 0.9rem 0 0.6rem 0;
-    }
-    .sb-pill {
-        font-size: 0.76rem;
-        padding: 0.42rem 0.65rem;
-        border-radius: 8px;
-        margin: 0.15rem 0 0.65rem 0;
-        font-weight: 600;
-    }
-    .sb-ok {
-        background: #ECFDF5;
-        border: 1px solid #A7F3D0;
-        color: #065F46 !important;
-    }
-    .sb-warn {
-        background: #FFFBEB;
-        border: 1px solid #FDE68A;
-        color: #92400E !important;
-    }
-
-    /* Executive Dark-Navy Hero Banner */
-    .hero-banner {
-        background: linear-gradient(125deg, #0F172A 0%, #1E293B 62%, #064E3B 100%);
-        border-radius: 16px;
-        padding: 1.3rem 1.6rem;
-        margin-bottom: 1.05rem;
-        box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.18);
-        color: #F8FAFC;
-    }
-    .hero-kicker {
-        font-size: 0.72rem;
-        font-weight: 700;
-        letter-spacing: 0.11em;
-        text-transform: uppercase;
-        color: #34D399;
-        margin-bottom: 0.25rem;
-    }
-    .hero-title {
-        font-size: 1.62rem;
-        font-weight: 800;
-        color: #FFFFFF;
-        letter-spacing: -0.02em;
-        margin: 0 0 0.32rem 0;
-        line-height: 1.2;
-    }
-    .hero-meta {
-        font-size: 0.84rem;
-        color: #CBD5E1;
-        margin-bottom: 0.78rem;
-    }
-    .hero-meta strong {
-        color: #FFFFFF;
-    }
-    .pill-row {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.45rem;
-    }
-    .meta-pill {
-        background: rgba(255, 255, 255, 0.08);
-        border: 1px solid rgba(255, 255, 255, 0.16);
-        color: #E2E8F0;
-        border-radius: 999px;
-        padding: 0.22rem 0.7rem;
-        font-size: 0.74rem;
-        font-weight: 500;
-    }
-    .meta-pill.ok {
-        background: rgba(16, 185, 129, 0.18);
-        border-color: rgba(52, 211, 153, 0.45);
-        color: #6EE7B7;
-        font-weight: 600;
-    }
-    .meta-pill.warn {
-        background: rgba(245, 158, 11, 0.20);
-        border-color: rgba(251, 191, 36, 0.50);
-        color: #FDE68A;
-        font-weight: 600;
-    }
-
-    /* 6-Column Telemetry KPI Strip */
-    .kpi-grid {
-        display: grid;
-        grid-template-columns: repeat(6, 1fr);
-        gap: 0.75rem;
-        margin-bottom: 1.05rem;
-    }
-    @media (max-width: 1120px) {
-        .kpi-grid { grid-template-columns: repeat(3, 1fr); }
-    }
-    @media (max-width: 640px) {
-        .kpi-grid { grid-template-columns: repeat(2, 1fr); }
-    }
-    .kpi-card {
-        background: #FFFFFF;
-        border: 1px solid #E2E8F0;
-        border-top: 4px solid var(--accent, #059669);
-        border-radius: 12px;
-        padding: 0.85rem 1rem;
-        box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
-        transition: transform 0.15s ease, box-shadow 0.15s ease;
-    }
-    .kpi-card:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 8px 18px rgba(15, 23, 42, 0.08);
-    }
-    .kpi-label {
-        font-size: 0.72rem;
-        font-weight: 700;
-        color: #64748B;
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
-        margin-bottom: 0.35rem;
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-    }
-    .kpi-dot {
-        width: 8px;
-        height: 8px;
-        border-radius: 50%;
-        background: var(--accent, #059669);
-    }
-    .kpi-val {
-        font-family: 'JetBrains Mono', monospace;
-        font-size: 1.62rem;
-        font-weight: 700;
-        color: #0F172A;
-        line-height: 1.1;
-    }
-    .kpi-unit {
-        font-family: 'Inter', sans-serif;
-        font-size: 0.76rem;
-        font-weight: 600;
-        color: #64748B;
-        margin-left: 0.22rem;
-    }
-    .kpi-sub {
-        font-size: 0.72rem;
-        color: #64748B;
-        margin-top: 0.38rem;
-    }
-
-    /* Elevated White Cards for Streamlit Bordered Containers */
-    div[data-testid="stVerticalBlockBorderWrapper"] {
-        background-color: #FFFFFF !important;
-        border: 1px solid #E2E8F0 !important;
-        border-radius: 14px !important;
-        padding: 0.55rem 0.75rem !important;
-        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
-    }
-
-    /* Card Headings */
-    .card-title {
-        font-size: 1.0rem;
-        font-weight: 700;
-        color: #0F172A;
-        margin: 0 0 0.15rem 0;
-    }
-    .card-sub {
-        font-size: 0.78rem;
-        color: #64748B;
-        margin: 0 0 0.6rem 0;
-    }
-
-    /* Summary Strip under Bar Chart */
-    .strip-grid {
-        display: grid;
-        grid-template-columns: repeat(3, 1fr);
-        gap: 0.6rem;
-        margin-top: 0.45rem;
-    }
-    .strip-box {
-        background: #F8FAFC;
-        border: 1px solid #E2E8F0;
-        border-radius: 10px;
-        padding: 0.55rem 0.75rem;
-    }
-    .strip-lbl {
-        font-size: 0.68rem;
-        font-weight: 700;
-        color: #64748B;
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
-    }
-    .strip-val {
-        font-family: 'JetBrains Mono', monospace;
-        font-size: 1.05rem;
-        font-weight: 700;
-        margin-top: 0.12rem;
-    }
-
-    /* Downstream Application Matrix Rows */
-    .app-row {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        padding: 0.52rem 0.75rem;
-        background: #F8FAFC;
-        border: 1px solid #E2E8F0;
-        border-radius: 10px;
-        margin-bottom: 0.45rem;
-    }
-    .app-name {
-        font-size: 0.82rem;
-        font-weight: 700;
-        color: #0F172A;
-    }
-    .app-req {
-        font-size: 0.72rem;
-        color: #64748B;
-    }
-    .status-badge {
-        font-size: 0.70rem;
-        font-weight: 700;
-        padding: 0.2rem 0.6rem;
-        border-radius: 999px;
-        letter-spacing: 0.03em;
-        white-space: nowrap;
-    }
-    .st-ready {
-        background: #ECFDF5;
-        color: #047857;
-        border: 1px solid #A7F3D0;
-    }
-    .st-mod {
-        background: #FFFBEB;
-        color: #B45309;
-        border: 1px solid #FDE68A;
-    }
-    .st-low {
-        background: #F1F5F9;
-        color: #475569;
-        border: 1px solid #CBD5E1;
-    }
-
-    /* Clean Segmented Tabs */
-    .stTabs [data-baseweb="tab-list"] {
-        gap: 0.4rem;
-        background: #FFFFFF;
-        padding: 0.35rem;
-        border-radius: 12px;
-        border: 1px solid #E2E8F0;
-        box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
-    }
-    .stTabs [data-baseweb="tab"] {
-        border-radius: 8px;
-        padding: 0.48rem 1.05rem;
-        font-size: 0.85rem;
-        font-weight: 600;
-        color: #475569;
-    }
-    .stTabs [aria-selected="true"] {
-        background: #0F172A !important;
-        color: #FFFFFF !important;
-    }
-
-    /* Peak Finder Info Panel */
-    .peak-panel {
-        background: #F8FAFC;
-        border: 1px solid #E2E8F0;
-        border-left: 4px solid #059669;
-        border-radius: 12px;
-        padding: 1rem 1.1rem;
-        margin-bottom: 0.75rem;
-    }
-    .peak-title {
-        font-size: 0.88rem;
-        font-weight: 800;
-        color: #0F172A;
-        margin-bottom: 0.55rem;
-    }
-    .peak-big {
-        font-family: 'JetBrains Mono', monospace;
-        font-size: 1.55rem;
-        font-weight: 700;
-        color: #059669;
-        margin: 0.15rem 0 0.65rem 0;
-    }
-    .peak-row {
-        font-size: 0.82rem;
-        color: #334155;
-        margin-bottom: 0.28rem;
-    }
-    </style>
-    """,
-    unsafe_allow_html=True,
-)
 
 # ---------------------------------------------------------------------------
-# CONSTANTS, PRESETS & HIGH-CONTRAST SCIENTIFIC PALETTE
+# SMALL UI HELPERS (version-safe)
+# ---------------------------------------------------------------------------
+def html(markup: str) -> None:
+    """Render raw HTML. Leading whitespace is stripped so Markdown never
+    mistakes indented HTML for a code block."""
+    flat = "\n".join(line.strip() for line in markup.splitlines() if line.strip())
+    st.markdown(flat, unsafe_allow_html=True)
+
+
+def _supports_stretch(fn) -> bool:
+    """True when `width` accepts 'stretch' (new Streamlit). Older versions use an int."""
+    param = inspect.signature(fn).parameters.get("width")
+    return param is not None and ("Width" in str(param.annotation) or "stretch" in str(param.annotation))
+
+
+def stretch(fn, *args, **kwargs):
+    """Call a Streamlit widget so that it fills its container, on both new
+    (width='stretch') and older (use_container_width=True) Streamlit versions."""
+    if _supports_stretch(fn):
+        kwargs["width"] = "stretch"
+    elif "use_container_width" in inspect.signature(fn).parameters:
+        kwargs["use_container_width"] = True
+    return fn(*args, **kwargs)
+
+
+def show_image(path: str, caption: str) -> None:
+    params = inspect.signature(st.image).parameters
+    if _supports_stretch(st.image):
+        st.image(path, caption=caption, width="stretch")
+    elif "use_container_width" in params:
+        st.image(path, caption=caption, use_container_width=True)
+    elif "use_column_width" in params:
+        st.image(path, caption=caption, use_column_width=True)
+    else:
+        st.image(path, caption=caption)
+
+
+_card_counter = 0
+
+
+def card():
+    """Bordered container that can be styled as a white card."""
+    global _card_counter
+    _card_counter += 1
+    try:
+        return st.container(border=True, key=f"card_{_card_counter}")
+    except TypeError:  # older Streamlit without `key` on containers
+        return st.container(border=True)
+
+
+def card_head(title: str, sub: str = "") -> None:
+    html(
+        f'<div class="card-title">{title}</div>'
+        + (f'<div class="card-sub">{sub}</div>' if sub else "")
+    )
+
+
+# ---------------------------------------------------------------------------
+# STYLE SHEET
+# Palette: mineral canvas, furnace ink, one colour per gas species.
+# Type: Bricolage Grotesque (headings, big numerals) + IBM Plex Sans (UI).
+# ---------------------------------------------------------------------------
+CSS = """
+@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&display=swap');
+
+:root {
+    --canvas: #EDF1EF;
+    --surface: #FFFFFF;
+    --ink: #12231F;
+    --ink-soft: #2F423D;
+    --muted: #5B6B66;
+    --line: #D3DCD8;
+    --teal: #0E8F7E;
+    --ember: #D9822B;
+    --ash: #7B8A94;
+    --violet: #6D4FC2;
+    --flame: #D6452B;
+    --blue: #2B6CB0;
+    --ok-bg: #E4F4EF;
+    --ok-fg: #0B6B5E;
+    --warn-bg: #FBF0DC;
+    --warn-fg: #8A5300;
+    --low-bg: #E9EEEC;
+    --low-fg: #475651;
+}
+
+.stApp { background: var(--canvas) !important; color: var(--ink); }
+.stApp, .stApp p, .stApp label, .stApp li, .stApp input, .stApp textarea,
+.stApp button, .stApp td, .stApp th {
+    font-family: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+h1, h2, h3, h4, h5 {
+    font-family: 'Bricolage Grotesque', 'IBM Plex Sans', sans-serif !important;
+    color: var(--ink) !important;
+    letter-spacing: -0.01em;
+}
+header[data-testid="stHeader"] { background: transparent !important; }
+#MainMenu, footer { visibility: hidden; }
+.block-container { padding-top: 2.6rem; padding-bottom: 2.5rem; max-width: 1400px; }
+
+/* ---------- Sidebar ---------- */
+section[data-testid="stSidebar"] {
+    background: var(--surface) !important;
+    border-right: 1px solid var(--line);
+}
+section[data-testid="stSidebar"][aria-expanded="true"] { min-width: 21rem; }
+section[data-testid="stSidebar"] label p { color: var(--ink-soft); font-size: 0.86rem; font-weight: 500; }
+.sb-title {
+    font-family: 'Bricolage Grotesque', sans-serif;
+    font-size: 1.35rem; font-weight: 700; color: var(--ink); letter-spacing: -0.02em;
+}
+.sb-sub { font-size: 0.82rem; color: var(--muted); margin: 0.1rem 0 0.8rem 0; line-height: 1.4; }
+.sb-sec {
+    font-family: 'Bricolage Grotesque', sans-serif;
+    font-size: 0.98rem; font-weight: 600; color: var(--ink);
+    border-top: 1px solid var(--line);
+    padding-top: 0.8rem; margin: 1.1rem 0 0.4rem 0;
+}
+.sb-hint { font-size: 0.78rem; color: var(--muted); margin: -0.1rem 0 0.5rem 0; }
+.check {
+    display: flex; align-items: center; gap: 0.5rem;
+    font-size: 0.8rem; font-weight: 500;
+    padding: 0.4rem 0.6rem; border-radius: 8px; margin: 0.2rem 0 0.5rem 0;
+}
+.check .check-i {
+    width: 18px; height: 18px; border-radius: 50%;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 0.7rem; font-weight: 700; flex: none;
+}
+.check.ok { background: var(--ok-bg); color: var(--ok-fg); }
+.check.ok .check-i { background: var(--ok-fg); color: #fff; }
+.check.warn { background: var(--warn-bg); color: var(--warn-fg); }
+.check.warn .check-i { background: var(--warn-fg); color: #fff; }
+
+/* ---------- Page header ---------- */
+.page-title {
+    font-family: 'Bricolage Grotesque', sans-serif;
+    font-size: 2rem; font-weight: 700; letter-spacing: -0.03em;
+    color: var(--ink); line-height: 1.15;
+}
+.page-sub { font-size: 0.95rem; color: var(--muted); margin: 0.35rem 0 0.8rem 0; max-width: 60ch; }
+.chips { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 1.1rem; }
+.chip {
+    font-size: 0.78rem; font-weight: 500; color: var(--ink-soft);
+    background: var(--surface); border: 1px solid var(--line);
+    border-radius: 999px; padding: 0.22rem 0.75rem;
+}
+.chip.ok { background: var(--ok-bg); border-color: #B7DFD5; color: var(--ok-fg); font-weight: 600; }
+.chip.warn { background: var(--warn-bg); border-color: #EBCF9B; color: var(--warn-fg); font-weight: 600; }
+
+/* ---------- Hero: heating value + composition ribbon ---------- */
+.hero {
+    display: grid; grid-template-columns: 270px 1fr;
+    background: var(--surface); border: 1px solid var(--line);
+    border-radius: 14px; overflow: hidden; margin-bottom: 1.2rem;
+}
+.hero-lhv { background: var(--ink); color: #EEF5F2; padding: 1.3rem 1.5rem; }
+.hero-lhv .lbl { font-size: 0.85rem; color: #9DB6AE; }
+.hero-lhv .num {
+    font-family: 'Bricolage Grotesque', sans-serif;
+    font-size: 3.6rem; font-weight: 700; line-height: 1.02;
+    letter-spacing: -0.04em; font-variant-numeric: tabular-nums; margin-top: 0.2rem;
+}
+.hero-lhv .unit { font-size: 0.88rem; color: #9DB6AE; }
+.hero-lhv .tag {
+    display: inline-block; margin-top: 0.7rem; padding: 0.18rem 0.65rem;
+    border-radius: 999px; font-size: 0.76rem; font-weight: 600;
+    background: rgba(255, 255, 255, 0.13); color: #fff;
+}
+.hero-lhv .ratio {
+    margin-top: 1.1rem; padding-top: 0.9rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.16);
+    display: flex; align-items: baseline; justify-content: space-between;
+}
+.hero-lhv .ratio b {
+    font-family: 'Bricolage Grotesque', sans-serif;
+    font-size: 1.5rem; font-variant-numeric: tabular-nums;
+}
+.hero-lhv .ratio span { font-size: 0.8rem; color: #9DB6AE; }
+.hero-comp { padding: 1.2rem 1.5rem 1.1rem 1.5rem; }
+.hero-comp .ttl { font-family: 'Bricolage Grotesque', sans-serif; font-size: 1.05rem; font-weight: 600; color: var(--ink); }
+.hero-comp .sub { font-size: 0.8rem; color: var(--muted); margin: 0.1rem 0 0.8rem 0; }
+.ribbon {
+    display: flex; height: 52px; border-radius: 9px; overflow: hidden;
+    border: 1px solid var(--line);
+}
+.seg {
+    display: flex; align-items: center; justify-content: center;
+    color: #fff; font-size: 0.82rem; font-weight: 600;
+    white-space: nowrap; overflow: hidden; min-width: 0;
+}
+.seg.other {
+    color: var(--muted);
+    background: repeating-linear-gradient(135deg, #EEF2F0 0 6px, #E2E8E5 6px 12px);
+}
+.legend { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.7rem; margin-top: 1rem; }
+.lg-name { display: flex; align-items: center; gap: 0.45rem; font-size: 0.8rem; color: var(--muted); }
+.lg-dot { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+.lg-val {
+    font-family: 'Bricolage Grotesque', sans-serif;
+    font-size: 1.45rem; font-weight: 700; color: var(--ink);
+    font-variant-numeric: tabular-nums; letter-spacing: -0.02em;
+}
+.lg-val small { font-family: 'IBM Plex Sans', sans-serif; font-size: 0.74rem; font-weight: 500; color: var(--muted); margin-left: 0.2rem; }
+.hero-note { font-size: 0.76rem; color: var(--muted); margin-top: 0.8rem; }
+@media (max-width: 960px) {
+    .hero { grid-template-columns: 1fr; }
+    .legend { grid-template-columns: repeat(3, 1fr); }
+}
+
+/* ---------- Cards ---------- */
+[class*="st-key-card_"] {
+    background: var(--surface) !important;
+    border: 1px solid var(--line) !important;
+    border-radius: 12px !important;
+    padding: 0.9rem 1rem !important;
+}
+.card-title {
+    font-family: 'Bricolage Grotesque', sans-serif;
+    font-size: 1.08rem; font-weight: 600; color: var(--ink); margin: 0;
+}
+.card-sub { font-size: 0.82rem; color: var(--muted); margin: 0.15rem 0 0.7rem 0; }
+
+/* ---------- Ratio strip ---------- */
+.strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; margin-top: 0.6rem; }
+.strip div { background: #F5F8F7; border: 1px solid var(--line); border-radius: 9px; padding: 0.55rem 0.8rem; }
+.strip .k { font-size: 0.78rem; color: var(--muted); }
+.strip .v {
+    font-family: 'Bricolage Grotesque', sans-serif;
+    font-size: 1.25rem; font-weight: 700; margin-top: 0.1rem; font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Downstream readiness ---------- */
+.route { padding: 0.7rem 0; border-bottom: 1px solid var(--line); }
+.route:last-child { border-bottom: none; }
+.route-top { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; }
+.route-name { font-size: 0.9rem; font-weight: 600; color: var(--ink); }
+.badge { font-size: 0.74rem; font-weight: 600; padding: 0.15rem 0.6rem; border-radius: 999px; white-space: nowrap; }
+.badge.ready { background: var(--ok-bg); color: var(--ok-fg); }
+.badge.near { background: var(--warn-bg); color: var(--warn-fg); }
+.badge.low { background: var(--low-bg); color: var(--low-fg); }
+.route-bar { height: 6px; background: #E6ECE9; border-radius: 999px; margin: 0.5rem 0 0.35rem 0; overflow: hidden; }
+.route-bar i { display: block; height: 100%; border-radius: 999px; }
+.route-bar.ready i { background: var(--teal); }
+.route-bar.near i { background: var(--ember); }
+.route-bar.low i { background: var(--ash); }
+.route-req { font-size: 0.78rem; color: var(--muted); }
+
+/* ---------- Tabs ---------- */
+.stTabs [data-baseweb="tab-list"] { gap: 1.4rem; border-bottom: 1px solid var(--line); }
+.stTabs [data-baseweb="tab"] { padding: 0.5rem 0.1rem; font-weight: 600; color: var(--muted); }
+.stTabs [aria-selected="true"] { color: var(--ink) !important; }
+.stTabs [data-baseweb="tab-highlight"] { background-color: var(--teal) !important; }
+
+/* ---------- Peak finder ---------- */
+.peak {
+    background: #F5F8F7; border: 1px solid var(--line); border-left: 4px solid var(--teal);
+    border-radius: 10px; padding: 0.95rem 1.05rem; margin-bottom: 0.7rem;
+}
+.peak-title { font-family: 'Bricolage Grotesque', sans-serif; font-size: 1rem; font-weight: 600; color: var(--ink); margin-bottom: 0.4rem; }
+.peak-big {
+    font-family: 'Bricolage Grotesque', sans-serif;
+    font-size: 2rem; font-weight: 700; color: var(--teal);
+    letter-spacing: -0.03em; margin: 0.1rem 0 0.6rem 0; font-variant-numeric: tabular-nums;
+}
+.peak-big small { font-family: 'IBM Plex Sans', sans-serif; font-size: 0.82rem; font-weight: 500; color: var(--muted); }
+.peak-row { font-size: 0.84rem; color: var(--ink-soft); margin-bottom: 0.25rem; }
+.peak-gain { border-top: 1px solid var(--line); margin-top: 0.6rem; padding-top: 0.6rem; font-size: 0.84rem; color: var(--ink-soft); }
+.peak-gain b { font-family: 'Bricolage Grotesque', sans-serif; font-size: 1.15rem; color: var(--blue); }
+
+/* ---------- Model stats ---------- */
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.7rem; margin-bottom: 0.9rem; }
+.stat { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 0.7rem 0.9rem; }
+.stat .k { font-size: 0.78rem; color: var(--muted); }
+.stat .v {
+    font-family: 'Bricolage Grotesque', sans-serif; font-size: 1.5rem; font-weight: 700;
+    color: var(--ink); font-variant-numeric: tabular-nums; letter-spacing: -0.02em;
+}
+@media (max-width: 760px) { .stats { grid-template-columns: repeat(2, 1fr); } }
+
+/* ---------- Buttons ---------- */
+.stButton > button, .stDownloadButton > button {
+    border-radius: 8px; font-weight: 600; border: 1px solid var(--line);
+}
+.stButton > button[kind="primary"], button[data-testid="stBaseButton-primary"] {
+    background: var(--teal); border-color: var(--teal); color: #fff;
+}
+.stButton > button[kind="primary"]:hover, button[data-testid="stBaseButton-primary"]:hover {
+    background: #0B7568; border-color: #0B7568; color: #fff;
+}
+.foot { font-size: 0.78rem; color: var(--muted); margin-top: 1.6rem; text-align: center; }
+"""
+html("<style>" + CSS + "</style>")
+
+
+# ---------------------------------------------------------------------------
+# CONSTANTS & PRESETS
 # ---------------------------------------------------------------------------
 NUMERIC_FEATURES = [
     "Ultimate analysis (wt.%, dry basis) | C",
@@ -395,28 +367,50 @@ PRESETS = {
     },
     "Custom Feedstock": None,
 }
+DEFAULT_PRESET = "Wood Sawdust (Fluidized Bed, 800 °C)"
+
+# (min, max, step) for the numeric text inputs
+INPUT_RANGES = {
+    "C": (30.0, 60.0, 0.5), "H": (3.0, 8.0, 0.1), "O": (25.0, 55.0, 0.5),
+    "N": (0.0, 10.0, 0.05), "S": (0.0, 1.0, 0.02), "Ash": (0.0, 20.0, 0.2),
+    "Moisture": (0.0, 15.0, 0.5), "VM": (50.0, 90.0, 0.5), "FC": (5.0, 30.0, 0.5),
+}
+ULT_KEYS = ["C", "H", "O", "N", "S", "Ash"]
+
+# Validated training envelope
+TEMP_RANGE = (600, 920)
+SB_RANGE = (0.3, 3.1)
+ASH_RANGE = (0.2, 15.3)
 
 COLORS = {
-    "H2": "#059669",     # Emerald
-    "CO": "#D97706",     # Amber
-    "CO2": "#64748B",    # Slate
-    "CH4": "#7C3AED",    # Violet
-    "LHV": "#E11D48",    # Crimson
-    "H2_CO": "#0284C7",  # Ocean Blue
+    "H2": "#0E8F7E",
+    "CO": "#D9822B",
+    "CO2": "#7B8A94",
+    "CH4": "#6D4FC2",
+    "LHV": "#D6452B",
+    "H2_CO": "#2B6CB0",
 }
+SCENARIO_COLORS = ["#0E8F7E", "#D9822B", "#6D4FC2", "#2B6CB0", "#D6452B", "#7B8A94"]
+GRID_LINE = "#E2E9E6"
 
 PLOT_BASE_LAYOUT = dict(
     paper_bgcolor="rgba(0,0,0,0)",
     plot_bgcolor="#FFFFFF",
-    font=dict(family="Inter, sans-serif", color="#334155", size=12),
+    font=dict(family="IBM Plex Sans, sans-serif", color="#2F423D", size=12),
 )
 
 
 # ---------------------------------------------------------------------------
-# MODEL LOADING & FAST BATCH INFERENCE
+# MODEL LOADING & BATCH INFERENCE (unchanged logic)
 # ---------------------------------------------------------------------------
 def find_file(filename: str) -> Path | None:
-    for candidate in [Path(filename), Path("stage2_outputs") / filename]:
+    here = Path(__file__).resolve().parent
+    for candidate in [
+        Path(filename),
+        Path("stage2_outputs") / filename,
+        here / filename,
+        here / "stage2_outputs" / filename,
+    ]:
         if candidate.exists():
             return candidate
     return None
@@ -532,14 +526,31 @@ def predict_batch(bundle: dict, rows: list[dict]) -> pd.DataFrame:
     return out
 
 
+@st.cache_data(show_spinner=False)
+def predict_grid(_bundle, base: tuple, temps: tuple, sbs: tuple) -> pd.DataFrame:
+    """Predict over every (S/B, Temp) combination for a fixed feedstock.
+    Cached, so moving to another tab or re-rendering never re-runs the models."""
+    base_vals = dict(base)
+    rows, meta = [], []
+    for sb in sbs:
+        for t in temps:
+            rows.append(vals_to_row({**base_vals, "Temp": float(t), "SB": float(sb)}))
+            meta.append((float(t), float(sb)))
+    out = predict_batch(_bundle, rows)
+    out["Temp"] = [m[0] for m in meta]
+    out["SB"] = [m[1] for m in meta]
+    return out
+
+
 # ---------------------------------------------------------------------------
 # SESSION STATE & CALLBACKS
 # ---------------------------------------------------------------------------
-DEFAULT_PRESET = "Wood Sawdust (Fluidized Bed, 800 °C)"
 if "initialized" not in st.session_state:
     st.session_state.preset_selector = DEFAULT_PRESET
     for k, v in PRESETS[DEFAULT_PRESET].items():
         st.session_state[f"in_{k}"] = v
+    st.session_state.pinned = []
+    st.session_state.pin_counter = 0
     st.session_state.initialized = True
 
 
@@ -550,84 +561,117 @@ def _apply_preset():
             st.session_state[f"in_{k}"] = v
 
 
+def _reset_inputs():
+    vals = PRESETS.get(st.session_state.preset_selector) or PRESETS[DEFAULT_PRESET]
+    for k, v in vals.items():
+        st.session_state[f"in_{k}"] = v
+
+
 def _set_operating_point(new_temp: int, new_sb: float):
-    st.session_state["in_Temp"] = new_temp
-    st.session_state["in_SB"] = new_sb
+    st.session_state["in_Temp"] = int(new_temp)
+    st.session_state["in_SB"] = float(new_sb)
+
+
+def _normalize_ultimate():
+    total = sum(st.session_state[f"in_{k}"] for k in ULT_KEYS)
+    if total <= 0:
+        return
+    for k in ULT_KEYS:
+        lo, hi, _ = INPUT_RANGES[k]
+        scaled = round(st.session_state[f"in_{k}"] * 100.0 / total, 2)
+        st.session_state[f"in_{k}"] = float(min(max(scaled, lo), hi))
+
+
+def _fill_fixed_carbon():
+    lo, hi, _ = INPUT_RANGES["FC"]
+    fc = round(100.0 - st.session_state["in_VM"] - st.session_state["in_Ash"], 2)
+    st.session_state["in_FC"] = float(min(max(fc, lo), hi))
+
+
+def _clear_pins():
+    st.session_state.pinned = []
 
 
 # ---------------------------------------------------------------------------
-# LOAD MODEL BUNDLE
+# LOAD MODELS
 # ---------------------------------------------------------------------------
 bundle = load_models()
 if bundle is None:
     st.error(
-        "Model weights could not be loaded. Ensure `Training dataset (1).xlsx` or `Training dataset (1).csv` is in the repository root."
+        "Model weights could not be loaded. Put `syngas_models_bundle.joblib`, "
+        "`Training dataset (1).xlsx` or `Training dataset (1).csv` in the repository root."
     )
     st.stop()
 
 
 # ---------------------------------------------------------------------------
-# SIDEBAR: PROCESS & FEEDSTOCK CONTROL PANEL
+# SIDEBAR: PROCESS INPUTS
 # ---------------------------------------------------------------------------
-st.sidebar.markdown("## 🎛️ Process Controls")
-st.sidebar.selectbox(
-    "Feedstock Preset",
-    list(PRESETS.keys()),
-    key="preset_selector",
-    on_change=_apply_preset,
-)
+def check(ok: bool, ok_text: str, warn_text: str) -> str:
+    cls, icon = ("ok", "✓") if ok else ("warn", "!")
+    return f'<div class="check {cls}"><span class="check-i">{icon}</span>{ok_text if ok else warn_text}</div>'
 
-st.sidebar.markdown('<div class="sb-header">1. Gasifier Operating Conditions</div>', unsafe_allow_html=True)
-temp_c = st.sidebar.slider("Temperature (°C)", 600, 920, step=10, key="in_Temp")
-sb_ratio = st.sidebar.slider("Steam-to-Biomass, S/B (kg/kg)", 0.30, 3.10, step=0.05, key="in_SB")
-gasifier_type = st.sidebar.radio(
-    "Reactor Configuration",
-    ["fluid", "fix"],
-    horizontal=True,
-    key="in_Type",
-    format_func=lambda x: "Fluidized Bed" if x == "fluid" else "Fixed Bed",
-)
 
-st.sidebar.markdown('<div class="sb-header">2. Ultimate Analysis (wt.%, dry)</div>', unsafe_allow_html=True)
-u1, u2 = st.sidebar.columns(2)
-with u1:
-    c_wt = st.number_input("C (wt.%)", 30.0, 60.0, step=0.5, key="in_C")
-    o_wt = st.number_input("O (wt.%)", 25.0, 55.0, step=0.5, key="in_O")
-    s_wt = st.number_input("S (wt.%)", 0.0, 1.0, step=0.02, key="in_S")
-with u2:
-    h_wt = st.number_input("H (wt.%)", 3.0, 8.0, step=0.1, key="in_H")
-    n_wt = st.number_input("N (wt.%)", 0.0, 10.0, step=0.05, key="in_N")
-    ash_wt = st.number_input("Ash (wt.%)", 0.0, 20.0, step=0.2, key="in_Ash")
-
-ult_sum = c_wt + h_wt + o_wt + n_wt + s_wt + ash_wt
-ult_ok = 98.0 <= ult_sum <= 102.0
-st.sidebar.markdown(
-    f'<div class="sb-pill {"sb-ok" if ult_ok else "sb-warn"}">'
-    f'Ultimate Balance: {ult_sum:.2f} wt.% {"✓" if ult_ok else "(Target ~100%)"}</div>',
-    unsafe_allow_html=True,
-)
-
-st.sidebar.markdown('<div class="sb-header">3. Proximate Analysis (wt.%)</div>', unsafe_allow_html=True)
-p1, p2 = st.sidebar.columns(2)
-with p1:
-    moist_wt = st.number_input("Moisture", 0.0, 15.0, step=0.5, key="in_Moisture")
-    fc_wt = st.number_input("Fixed Carbon", 5.0, 30.0, step=0.5, key="in_FC")
-with p2:
-    vm_wt = st.number_input("Volatile Matter", 50.0, 90.0, step=0.5, key="in_VM")
-
-prox_sum = vm_wt + fc_wt + ash_wt
-prox_ok = 97.0 <= prox_sum <= 103.0
-st.sidebar.markdown(
-    f'<div class="sb-pill {"sb-ok" if prox_ok else "sb-warn"}">'
-    f'Dry Proximate (VM+FC+Ash): {prox_sum:.1f}% {"✓" if prox_ok else ""}</div>',
-    unsafe_allow_html=True,
-)
-
-in_domain = (600 <= temp_c <= 920) and (0.3 <= sb_ratio <= 3.1) and (0.2 <= ash_wt <= 15.3)
-if not in_domain:
-    st.sidebar.warning(
-        f"Ash ({ash_wt:.1f} wt.%) exceeds the validated 0.2–15.3 wt.% training boundary."
+with st.sidebar:
+    html(
+        '<div class="sb-title">Process inputs</div>'
+        '<div class="sb-sub">Start from a feedstock preset, then adjust the conditions. '
+        'Results update as you type.</div>'
     )
+    st.selectbox("Feedstock preset", list(PRESETS.keys()), key="preset_selector", on_change=_apply_preset)
+    stretch(st.button, "Reset inputs to preset", on_click=_reset_inputs, key="btn_reset")
+
+    html('<div class="sb-sec">Gasifier conditions</div>')
+    temp_c = st.slider(
+        "Temperature (°C)", TEMP_RANGE[0], TEMP_RANGE[1], step=10, key="in_Temp",
+        help="Validated training range: 600 to 920 °C.",
+    )
+    sb_ratio = st.slider(
+        "Steam-to-biomass ratio, S/B (kg/kg)", SB_RANGE[0], SB_RANGE[1], step=0.05, key="in_SB",
+        format="%.2f", help="Validated training range: 0.3 to 3.1 kg/kg.",
+    )
+    gasifier_type = st.radio(
+        "Reactor type", ["fluid", "fix"], horizontal=True, key="in_Type",
+        format_func=lambda x: "Fluidized bed" if x == "fluid" else "Fixed bed",
+    )
+
+    html('<div class="sb-sec">Ultimate analysis (wt.%, dry)</div>')
+    u1, u2 = st.columns(2)
+    with u1:
+        c_wt = st.number_input("Carbon (C)", *INPUT_RANGES["C"][:2], step=INPUT_RANGES["C"][2], key="in_C", format="%.2f")
+        o_wt = st.number_input("Oxygen (O)", *INPUT_RANGES["O"][:2], step=INPUT_RANGES["O"][2], key="in_O", format="%.2f")
+        s_wt = st.number_input("Sulfur (S)", *INPUT_RANGES["S"][:2], step=INPUT_RANGES["S"][2], key="in_S", format="%.2f")
+    with u2:
+        h_wt = st.number_input("Hydrogen (H)", *INPUT_RANGES["H"][:2], step=INPUT_RANGES["H"][2], key="in_H", format="%.2f")
+        n_wt = st.number_input("Nitrogen (N)", *INPUT_RANGES["N"][:2], step=INPUT_RANGES["N"][2], key="in_N", format="%.2f")
+        ash_wt = st.number_input("Ash", *INPUT_RANGES["Ash"][:2], step=INPUT_RANGES["Ash"][2], key="in_Ash", format="%.2f")
+
+    ult_sum = c_wt + h_wt + o_wt + n_wt + s_wt + ash_wt
+    ult_ok = 98.0 <= ult_sum <= 102.0
+    html(check(ult_ok, f"C+H+O+N+S+Ash = {ult_sum:.2f} wt.%", f"C+H+O+N+S+Ash = {ult_sum:.2f} wt.%, should be close to 100"))
+    if not ult_ok:
+        stretch(st.button, "Scale to 100 wt.%", on_click=_normalize_ultimate, key="btn_norm")
+
+    html('<div class="sb-sec">Proximate analysis (wt.%)</div>')
+    p1, p2 = st.columns(2)
+    with p1:
+        moist_wt = st.number_input("Moisture", *INPUT_RANGES["Moisture"][:2], step=INPUT_RANGES["Moisture"][2], key="in_Moisture", format="%.2f")
+        fc_wt = st.number_input("Fixed carbon", *INPUT_RANGES["FC"][:2], step=INPUT_RANGES["FC"][2], key="in_FC", format="%.2f")
+    with p2:
+        vm_wt = st.number_input("Volatile matter", *INPUT_RANGES["VM"][:2], step=INPUT_RANGES["VM"][2], key="in_VM", format="%.2f")
+
+    prox_sum = vm_wt + fc_wt + ash_wt
+    prox_ok = 97.0 <= prox_sum <= 103.0
+    html(check(prox_ok, f"VM+FC+Ash = {prox_sum:.1f} wt.% (dry)", f"VM+FC+Ash = {prox_sum:.1f} wt.% (dry), should be close to 100"))
+    if not prox_ok:
+        stretch(st.button, "Set fixed carbon = 100 − VM − Ash", on_click=_fill_fixed_carbon, key="btn_fc")
+
+    with st.expander("About the model"):
+        st.markdown(
+            "Four tuned gradient-boosting regressors (H₂, CO, CO₂, CH₄) trained on "
+            "103 steam-gasification experiments. LHV is calculated from the predicted "
+            "H₂, CO and CH₄ fractions. Use for screening, not final design."
+        )
 
 user_vals = {
     "C": c_wt, "H": h_wt, "N": n_wt, "S": s_wt, "O": o_wt, "Ash": ash_wt,
@@ -635,507 +679,517 @@ user_vals = {
     "Temp": temp_c, "SB": sb_ratio, "Type": gasifier_type,
 }
 
-# Live Prediction
+domain_issues = []
+if not (TEMP_RANGE[0] <= temp_c <= TEMP_RANGE[1]):
+    domain_issues.append("temperature")
+if not (SB_RANGE[0] <= sb_ratio <= SB_RANGE[1]):
+    domain_issues.append("S/B")
+if not (ASH_RANGE[0] <= ash_wt <= ASH_RANGE[1]):
+    domain_issues.append(f"ash ({ash_wt:.1f} wt.% vs {ASH_RANGE[0]} to {ASH_RANGE[1]})")
+in_domain = not domain_issues
+if not in_domain:
+    st.sidebar.warning("Outside the validated training range: " + ", ".join(domain_issues) + ". Treat results as extrapolation.")
+
+# Live prediction
 res = predict_batch(bundle, [vals_to_row(user_vals)]).iloc[0]
 
-# ---------------------------------------------------------------------------
-# 1. EXECUTIVE HERO BANNER
-# ---------------------------------------------------------------------------
-domain_pill = (
-    '<span class="meta-pill ok">● Within Validated Domain</span>'
-    if in_domain
-    else '<span class="meta-pill warn">▲ Extrapolation Regime (High Ash)</span>'
-)
+# Baseline = the unmodified selected preset
+base_vals_preset = PRESETS.get(st.session_state.preset_selector)
+base_res = predict_batch(bundle, [vals_to_row(base_vals_preset)]).iloc[0] if base_vals_preset else None
 
-st.markdown(
-    f"""
-    <div class="hero-banner">
-        <div class="hero-kicker">Department of Chemical Engineering • UET Lahore</div>
-        <div class="hero-title">⚗️ Biomass Steam Gasification Syngas &amp; LHV Simulator</div>
-        <div class="hero-meta">
-            <strong>Group:</strong> Muhammad Zain (2023-CH-268) &amp; Hamna Mazher (2023-CH-240)
-            &nbsp;|&nbsp; <strong>Submitted to:</strong> Dr. Zohaib Atiq
+reactor_label = "Fluidized bed" if gasifier_type == "fluid" else "Fixed bed"
+preset_short = st.session_state.preset_selector.split(" (")[0]
+
+# ---------------------------------------------------------------------------
+# HEADER
+# ---------------------------------------------------------------------------
+head_l, head_r = st.columns([5, 1.3])
+with head_l:
+    domain_chip = (
+        '<span class="chip ok">Within validated range</span>'
+        if in_domain
+        else '<span class="chip warn">Extrapolation: outside training range</span>'
+    )
+    html(
+        f"""
+        <div class="page-title">Biomass steam gasification: syngas and LHV simulator</div>
+        <div class="page-sub">Predicts dry syngas composition and heating value from feedstock analysis and gasifier conditions.</div>
+        <div class="chips">
+            {domain_chip}
+            <span class="chip">{preset_short}</span>
+            <span class="chip">{reactor_label}</span>
+            <span class="chip">{temp_c} °C, S/B {sb_ratio:.2f}</span>
+            <span class="chip">Tuned gradient boosting, N = 103</span>
         </div>
-        <div class="pill-row">
-            {domain_pill}
-            <span class="meta-pill">Model: Tuned GBR (N = 103)</span>
-            <span class="meta-pill">Reactor: {"Fluidized Bed" if gasifier_type == "fluid" else "Fixed Bed"}</span>
-            <span class="meta-pill">Active Set Point: {temp_c} °C • S/B {sb_ratio:.2f}</span>
-            <span class="meta-pill">Bounds: 600–920 °C | S/B 0.3–3.1 | Ash 0.2–15.3%</span>
+        """
+    )
+with head_r:
+    st.write("")
+    pin_clicked = stretch(st.button, "Pin this scenario", key="btn_pin", type="primary")
+
+if pin_clicked:
+    st.session_state.pin_counter += 1
+    n = st.session_state.pin_counter
+    st.session_state.pinned.append({
+        "Scenario": f"#{n}: {preset_short}, {temp_c} °C, S/B {sb_ratio:.2f}",
+        "Reactor": reactor_label,
+        "Temp (°C)": temp_c,
+        "S/B": round(sb_ratio, 2),
+        "H2 (mol%)": round(float(res["H2"]), 2),
+        "CO (mol%)": round(float(res["CO"]), 2),
+        "CO2 (mol%)": round(float(res["CO2"]), 2),
+        "CH4 (mol%)": round(float(res["CH4"]), 2),
+        "LHV (MJ/Nm3)": round(float(res["LHV"]), 2),
+        "H2/CO": round(float(res["H2_CO"]), 2),
+    })
+    st.session_state.pinned = st.session_state.pinned[-6:]
+    if hasattr(st, "toast"):
+        st.toast("Scenario pinned. Open the Compare tab to see it.")
+
+# ---------------------------------------------------------------------------
+# HERO: heating value + composition ribbon
+# ---------------------------------------------------------------------------
+lhv_tag = "High calorific" if res["LHV"] >= 11.5 else ("Medium calorific" if res["LHV"] >= 9.0 else "Lean syngas")
+h2_co_tag = "Synthesis grade" if res["H2_CO"] >= 2.0 else ("Balanced fuel" if res["H2_CO"] >= 1.0 else "CO-rich")
+
+species = [
+    ("H₂", float(res["H2"]), COLORS["H2"]),
+    ("CO", float(res["CO"]), COLORS["CO"]),
+    ("CO₂", float(res["CO2"]), COLORS["CO2"]),
+    ("CH₄", float(res["CH4"]), COLORS["CH4"]),
+]
+total_pred = sum(v for _, v, _ in species)
+other_pct = max(0.0, 100.0 - total_pred)
+scale = max(total_pred + other_pct, 1e-6)
+
+seg_html = ""
+for name, v, color in species:
+    w = v / scale * 100.0
+    label = f"{name} {v:.1f}%" if w >= 11 else (name if w >= 5 else "")
+    seg_html += f'<div class="seg" style="width:{w:.2f}%;background:{color};">{label}</div>'
+if other_pct > 0:
+    w_o = other_pct / scale * 100.0
+    seg_html += f'<div class="seg other" style="width:{w_o:.2f}%;">{"Other" if w_o >= 8 else ""}</div>'
+
+legend_html = ""
+for name, v, color in species:
+    legend_html += (
+        f'<div><div class="lg-name"><span class="lg-dot" style="background:{color};"></span>{name}</div>'
+        f'<div class="lg-val">{v:.2f}<small>mol%</small></div></div>'
+    )
+legend_html += (
+    '<div><div class="lg-name"><span class="lg-dot" style="background:#C9D3CF;"></span>Other / not modelled</div>'
+    f'<div class="lg-val">{other_pct:.2f}<small>mol%</small></div></div>'
+)
+if total_pred > 100.5:
+    hero_note = (
+        f"The four gas models are independent and sum to {total_pred:.1f} mol%, "
+        "so the ribbon widths are normalised."
+    )
+else:
+    hero_note = "The remainder is N₂, C₂+ and other species that the models do not predict."
+
+html(
+    f"""
+    <div class="hero">
+        <div class="hero-lhv">
+            <div class="lbl">Lower heating value</div>
+            <div class="num">{res['LHV']:.2f}</div>
+            <div class="unit">MJ/Nm³ at STP</div>
+            <div class="tag">{lhv_tag}</div>
+            <div class="ratio"><span>H₂/CO ratio<br>{h2_co_tag}</span><b>{res['H2_CO']:.2f}</b></div>
+        </div>
+        <div class="hero-comp">
+            <div class="ttl">Dry syngas composition</div>
+            <div class="sub">Predicted at {temp_c} °C and S/B {sb_ratio:.2f} in a {reactor_label.lower()} gasifier</div>
+            <div class="ribbon">{seg_html}</div>
+            <div class="legend">{legend_html}</div>
+            <div class="hero-note">{hero_note}</div>
         </div>
     </div>
-    """,
-    unsafe_allow_html=True,
+    """
 )
 
 # ---------------------------------------------------------------------------
-# 2. TELEMETRY KPI STRIP
+# TABS
 # ---------------------------------------------------------------------------
-h2_co_tag = "Synthesis Grade" if res["H2_CO"] >= 2.0 else ("Balanced Fuel" if res["H2_CO"] >= 1.0 else "CO-Rich Gas")
-lhv_tag = "High Calorific" if res["LHV"] >= 11.5 else ("Medium Calorific" if res["LHV"] >= 9.0 else "Lean Syngas")
-
-st.markdown(
-    f"""
-    <div class="kpi-grid">
-        <div class="kpi-card" style="--accent: {COLORS['H2']};">
-            <div class="kpi-label">Hydrogen (H₂) <span class="kpi-dot"></span></div>
-            <div class="kpi-val">{res['H2']:.2f}<span class="kpi-unit">mol%</span></div>
-            <div class="kpi-sub">Clean energy carrier</div>
-        </div>
-        <div class="kpi-card" style="--accent: {COLORS['CO']};">
-            <div class="kpi-label">Carbon Monoxide <span class="kpi-dot"></span></div>
-            <div class="kpi-val">{res['CO']:.2f}<span class="kpi-unit">mol%</span></div>
-            <div class="kpi-sub">Combustible • WGS feed</div>
-        </div>
-        <div class="kpi-card" style="--accent: {COLORS['CO2']};">
-            <div class="kpi-label">Carbon Dioxide <span class="kpi-dot"></span></div>
-            <div class="kpi-val">{res['CO2']:.2f}<span class="kpi-unit">mol%</span></div>
-            <div class="kpi-sub">Inert diluent fraction</div>
-        </div>
-        <div class="kpi-card" style="--accent: {COLORS['CH4']};">
-            <div class="kpi-label">Methane (CH₄) <span class="kpi-dot"></span></div>
-            <div class="kpi-val">{res['CH4']:.2f}<span class="kpi-unit">mol%</span></div>
-            <div class="kpi-sub">High-LHV hydrocarbon</div>
-        </div>
-        <div class="kpi-card" style="--accent: {COLORS['LHV']};">
-            <div class="kpi-label">Syngas LHV <span class="kpi-dot"></span></div>
-            <div class="kpi-val">{res['LHV']:.2f}<span class="kpi-unit">MJ/Nm³</span></div>
-            <div class="kpi-sub">{lhv_tag} (STP)</div>
-        </div>
-        <div class="kpi-card" style="--accent: {COLORS['H2_CO']};">
-            <div class="kpi-label">H₂ / CO Ratio <span class="kpi-dot"></span></div>
-            <div class="kpi-val">{res['H2_CO']:.2f}<span class="kpi-unit">mol/mol</span></div>
-            <div class="kpi-sub">{h2_co_tag}</div>
-        </div>
-    </div>
-    """,
-    unsafe_allow_html=True,
-)
-
-# ---------------------------------------------------------------------------
-# 3. PRIMARY VISUALS: COMPOSITION BAR + LHV GAUGE & DOWNSTREAM MATRIX
-# ---------------------------------------------------------------------------
-left_col, right_col = st.columns([1.32, 1.0], gap="medium")
-
-with left_col:
-    with st.container(border=True):
-        hdr_l, hdr_r = st.columns([2.5, 1])
-        with hdr_l:
-            st.markdown('<div class="card-title">📊 Dry Syngas Molar Composition</div>', unsafe_allow_html=True)
-            st.markdown(
-                f'<div class="card-sub">Predicted dry basis distribution at {temp_c} °C and S/B = {sb_ratio:.2f}</div>',
-                unsafe_allow_html=True,
-            )
-        with hdr_r:
-            export_df = pd.DataFrame([{
-                "Preset": st.session_state.preset_selector,
-                "Reactor_Type": gasifier_type,
-                "Temperature_C": temp_c,
-                "SB_Ratio": sb_ratio,
-                "H2_mol_pct": round(res["H2"], 3),
-                "CO_mol_pct": round(res["CO"], 3),
-                "CO2_mol_pct": round(res["CO2"], 3),
-                "CH4_mol_pct": round(res["CH4"], 3),
-                "LHV_MJ_Nm3": round(res["LHV"], 3),
-                "H2_CO_Ratio": round(res["H2_CO"], 3),
-            }])
-            st.download_button(
-                "⬇ Export CSV",
-                data=export_df.to_csv(index=False).encode("utf-8"),
-                file_name="syngas_prediction_report.csv",
-                mime="text/csv",
-                use_container_width=True,
-            )
-
-        species_names = ["Hydrogen (H₂)", "Carbon Monoxide (CO)", "Carbon Dioxide (CO₂)", "Methane (CH₄)"]
-        species_vals = [res["H2"], res["CO"], res["CO2"], res["CH4"]]
-        species_colors = [COLORS["H2"], COLORS["CO"], COLORS["CO2"], COLORS["CH4"]]
-
-        fig_bar = go.Figure(
-            data=[
-                go.Bar(
-                    x=["H₂", "CO", "CO₂", "CH₄"],
-                    y=species_vals,
-                    customdata=species_names,
-                    text=[f"<b>{v:.1f}%</b>" for v in species_vals],
-                    textposition="outside",
-                    textfont=dict(size=13, color="#0F172A"),
-                    cliponaxis=False,
-                    marker=dict(color=species_colors, line=dict(width=0)),
-                    width=0.48,
-                    hovertemplate="<b>%{customdata}</b><br>Concentration: %{y:.2f} mole %<extra></extra>",
-                )
-            ]
-        )
-        fig_bar.update_layout(
-            **PLOT_BASE_LAYOUT,
-            yaxis=dict(
-                title="Concentration (mole %)",
-                range=[0, max(species_vals) * 1.24 + 3],
-                gridcolor="#E2E8F0",
-                zerolinecolor="#CBD5E1",
-            ),
-            xaxis=dict(title=None, tickfont=dict(size=13, color="#0F172A")),
-            height=345,
-            margin=dict(l=12, r=12, t=18, b=8),
-        )
-        st.plotly_chart(fig_bar, use_container_width=True)
-
-        comb_pct = res["Combustible"]
-        inert_pct = res["CO2"]
-        h2_share = (res["H2"] / max(comb_pct, 1e-6)) * 100.0
-        st.markdown(
-            f"""
-            <div class="strip-grid">
-                <div class="strip-box">
-                    <div class="strip-lbl">Combustible Gas</div>
-                    <div class="strip-val" style="color:#059669;">{comb_pct:.1f}%</div>
-                </div>
-                <div class="strip-box">
-                    <div class="strip-lbl">CO₂ Diluent</div>
-                    <div class="strip-val" style="color:#475569;">{inert_pct:.1f}%</div>
-                </div>
-                <div class="strip-box">
-                    <div class="strip-lbl">H₂ Share of Fuel</div>
-                    <div class="strip-val" style="color:#0284C7;">{h2_share:.1f}%</div>
-                </div>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
-
-with right_col:
-    with st.container(border=True):
-        st.markdown('<div class="card-title">🔥 Energy Quality &amp; Downstream Readiness</div>', unsafe_allow_html=True)
-        st.markdown(
-            '<div class="card-sub">STP Lower Heating Value &amp; industrial synthesis compatibility</div>',
-            unsafe_allow_html=True,
-        )
-
-        fig_gauge = go.Figure(
-            go.Indicator(
-                mode="gauge+number",
-                value=res["LHV"],
-                number=dict(
-                    suffix=" MJ/Nm³",
-                    font=dict(family="JetBrains Mono, monospace", size=24, color="#0F172A"),
-                    valueformat=".2f",
-                ),
-                gauge=dict(
-                    axis=dict(range=[0, 16], tickwidth=1, tickcolor="#94A3B8", tickfont=dict(size=10, color="#475569")),
-                    bar=dict(color=COLORS["LHV"], thickness=0.28),
-                    bgcolor="#F8FAFC",
-                    borderwidth=1,
-                    bordercolor="#E2E8F0",
-                    steps=[
-                        dict(range=[0, 8], color="#F1F5F9"),
-                        dict(range=[8, 12], color="#FEF3C7"),
-                        dict(range=[12, 16], color="#D1FAE5"),
-                    ],
-                    threshold=dict(line=dict(color="#0284C7", width=3), thickness=0.75, value=10.0),
-                ),
-            )
-        )
-        fig_gauge.update_layout(
-            **PLOT_BASE_LAYOUT,
-            height=185,
-            margin=dict(l=20, r=20, t=15, b=5),
-        )
-        st.plotly_chart(fig_gauge, use_container_width=True)
-
-        def _badge(ok: bool, near: bool) -> tuple[str, str]:
-            if ok:
-                return "st-ready", "OPTIMAL"
-            if near:
-                return "st-mod", "ADJUSTABLE"
-            return "st-low", "SUB-OPTIMAL"
-
-        routes = [
-            ("Methanol / FT Liquid Synthesis", "Target: H₂/CO ≥ 1.8", *_badge(res["H2_CO"] >= 1.8, res["H2_CO"] >= 1.3)),
-            ("PSA Hydrogen Recovery", "Target: H₂ ≥ 40 mole %", *_badge(res["H2"] >= 40.0, res["H2"] >= 32.0)),
-            ("IGCC / Gas Turbine Power", "Target: LHV ≥ 10.0 MJ/Nm³", *_badge(res["LHV"] >= 10.0, res["LHV"] >= 8.5)),
-            ("Direct Industrial Heating", "Target: Combustible ≥ 65%", *_badge(res["Combustible"] >= 65.0, res["Combustible"] >= 55.0)),
-        ]
-        st.markdown(
-            "".join(
-                f"""
-                <div class="app-row">
-                    <div>
-                        <div class="app-name">{name}</div>
-                        <div class="app-req">{req}</div>
-                    </div>
-                    <span class="status-badge {cls}">{lbl}</span>
-                </div>
-                """
-                for name, req, cls, lbl in routes
-            ),
-            unsafe_allow_html=True,
-        )
-
-st.markdown("")
-
-# ---------------------------------------------------------------------------
-# 4. DEEP ENGINEERING ANALYTICS TABS
-# ---------------------------------------------------------------------------
-tab_map, tab_sens, tab_diag, tab_chem = st.tabs([
-    "🗺️ 2D Operating Envelope",
-    "📈 1D Sensitivity Sweeps",
-    "🎯 Stage 2 Diagnostics",
-    "⚗️ Reaction Engineering Basis",
+tab_over, tab_map, tab_sens, tab_cmp, tab_diag, tab_chem = st.tabs([
+    "Overview",
+    "Operating envelope",
+    "Sensitivity",
+    "Compare scenarios",
+    "Model diagnostics",
+    "Reaction basis",
 ])
 
-# --- TAB 1: 2D OPERATING ENVELOPE ---
+# --- OVERVIEW ---------------------------------------------------------------
+with tab_over:
+    left_col, right_col = st.columns([1.3, 1.0], gap="medium")
+
+    with left_col:
+        with card():
+            hdr_l, hdr_r = st.columns([2.6, 1])
+            with hdr_l:
+                sub = (
+                    "Coloured bars are your current inputs. Grey bars are the unmodified preset."
+                    if base_res is not None
+                    else "Predicted gas fractions for your current inputs."
+                )
+                card_head("Composition against the preset", sub)
+            with hdr_r:
+                export_df = pd.DataFrame([{
+                    "Preset": st.session_state.preset_selector,
+                    "Reactor_Type": gasifier_type,
+                    "Temperature_C": temp_c,
+                    "SB_Ratio": sb_ratio,
+                    "H2_mol_pct": round(res["H2"], 3),
+                    "CO_mol_pct": round(res["CO"], 3),
+                    "CO2_mol_pct": round(res["CO2"], 3),
+                    "CH4_mol_pct": round(res["CH4"], 3),
+                    "LHV_MJ_Nm3": round(res["LHV"], 3),
+                    "H2_CO_Ratio": round(res["H2_CO"], 3),
+                }])
+                stretch(
+                    st.download_button, "Export CSV",
+                    data=export_df.to_csv(index=False).encode("utf-8"),
+                    file_name="syngas_prediction_report.csv", mime="text/csv",
+                )
+
+            x_lbl = ["H₂", "CO", "CO₂", "CH₄"]
+            cur_vals = [res["H2"], res["CO"], res["CO2"], res["CH4"]]
+            cur_cols = [COLORS["H2"], COLORS["CO"], COLORS["CO2"], COLORS["CH4"]]
+            fig_bar = go.Figure()
+            if base_res is not None:
+                base_vals_list = [base_res["H2"], base_res["CO"], base_res["CO2"], base_res["CH4"]]
+                fig_bar.add_trace(go.Bar(
+                    x=x_lbl, y=base_vals_list, name="Preset", marker=dict(color="#C5D0CC"),
+                    hovertemplate="Preset %{x}: %{y:.2f} mol%<extra></extra>",
+                ))
+            fig_bar.add_trace(go.Bar(
+                x=x_lbl, y=cur_vals, name="Current", marker=dict(color=cur_cols),
+                text=[f"<b>{v:.1f}</b>" for v in cur_vals], textposition="outside", cliponaxis=False,
+                textfont=dict(size=13, color="#12231F"),
+                hovertemplate="Current %{x}: %{y:.2f} mol%<extra></extra>",
+            ))
+            y_top = max(cur_vals + (base_vals_list if base_res is not None else [0]))
+            fig_bar.update_layout(
+                **PLOT_BASE_LAYOUT,
+                barmode="group", bargap=0.35, showlegend=False,
+                yaxis=dict(title="Concentration (mol%)", range=[0, y_top * 1.2 + 2], gridcolor=GRID_LINE, zerolinecolor="#C9D3CF"),
+                xaxis=dict(title=None, tickfont=dict(size=13, color="#12231F")),
+                height=330, margin=dict(l=10, r=10, t=14, b=8),
+            )
+            stretch(st.plotly_chart, fig_bar)
+
+            comb_pct = res["Combustible"]
+            h2_share = (res["H2"] / max(comb_pct, 1e-6)) * 100.0
+            html(
+                f"""
+                <div class="strip">
+                    <div><div class="k">Combustible gas (H₂+CO+CH₄)</div><div class="v" style="color:var(--teal);">{comb_pct:.1f}%</div></div>
+                    <div><div class="k">CO₂ diluent</div><div class="v" style="color:var(--muted);">{res['CO2']:.1f}%</div></div>
+                    <div><div class="k">H₂ share of fuel gas</div><div class="v" style="color:var(--blue);">{h2_share:.1f}%</div></div>
+                </div>
+                """
+            )
+
+    with right_col:
+        with card():
+            card_head("Downstream readiness", "How the current gas compares with typical process targets")
+
+            routes = [
+                ("Methanol / Fischer-Tropsch synthesis", "H₂/CO", res["H2_CO"], 1.8, 1.3, "{:.2f}"),
+                ("Hydrogen recovery (PSA)", "H₂ mol%", res["H2"], 40.0, 32.0, "{:.1f}"),
+                ("Gas turbine / IGCC power", "LHV MJ/Nm³", res["LHV"], 10.0, 8.5, "{:.2f}"),
+                ("Direct industrial heating", "Combustibles mol%", res["Combustible"], 65.0, 55.0, "{:.1f}"),
+            ]
+            route_html = ""
+            for name, metric, val, target, near, fmt in routes:
+                if val >= target:
+                    cls, lbl = "ready", "Meets target"
+                elif val >= near:
+                    cls, lbl = "near", "Close"
+                else:
+                    cls, lbl = "low", "Below target"
+                pct = min(val / target, 1.0) * 100.0
+                route_html += (
+                    f'<div class="route"><div class="route-top"><span class="route-name">{name}</span>'
+                    f'<span class="badge {cls}">{lbl}</span></div>'
+                    f'<div class="route-bar {cls}"><i style="width:{pct:.0f}%;"></i></div>'
+                    f'<div class="route-req">{metric}: {fmt.format(val)} now, target ≥ {fmt.format(target)}</div></div>'
+                )
+            html(route_html)
+
+# --- OPERATING ENVELOPE -----------------------------------------------------
 with tab_map:
-    with st.container(border=True):
-        ctrl_l, ctrl_r = st.columns([1.2, 2.8])
-        with ctrl_l:
+    with card():
+        ctrl_a, ctrl_b, ctrl_c = st.columns([1.5, 1.0, 2.5])
+        with ctrl_a:
             z_metric = st.selectbox(
-                "Response Surface Target",
-                ["H2", "LHV", "H2_CO", "CO"],
+                "Response surface",
+                ["H2", "LHV", "H2_CO", "CO", "CO2"],
                 format_func=lambda k: {
-                    "H2": "Hydrogen Yield, H₂ (mole %)",
+                    "H2": "Hydrogen, H₂ (mol%)",
                     "LHV": "Syngas LHV (MJ/Nm³)",
-                    "H2_CO": "H₂ / CO Molar Ratio",
-                    "CO": "Carbon Monoxide, CO (mole %)",
+                    "H2_CO": "H₂/CO molar ratio",
+                    "CO": "Carbon monoxide, CO (mol%)",
+                    "CO2": "Carbon dioxide, CO₂ (mol%)",
                 }[k],
             )
-        with ctrl_r:
-            st.markdown(
-                '<div class="card-sub" style="margin-top:1.75rem;">'
-                '2D GBR response surface across Temperature (600–920 °C) × S/B Ratio (0.30–3.10) for the active feedstock.'
-                '</div>',
-                unsafe_allow_html=True,
+        with ctrl_b:
+            goal = st.radio("Find the", ["Maximum", "Minimum"], horizontal=True)
+        with ctrl_c:
+            html(
+                '<div class="card-sub" style="margin-top:1.8rem;">'
+                "Model response across temperature (600 to 920 °C) and S/B (0.30 to 3.10) for the current feedstock and reactor."
+                "</div>"
             )
 
-        # Exact slider-aligned grid so optimal point applies cleanly
-        t_grid = np.arange(600, 921, 20)
-        sb_grid = np.round(np.arange(0.30, 3.11, 0.15), 2)
-        grid_rows = [
-            vals_to_row({**user_vals, "Temp": float(t), "SB": float(sb)})
-            for sb in sb_grid
-            for t in t_grid
-        ]
-        grid_preds = predict_batch(bundle, grid_rows)
+        base_key = tuple(sorted((k, v) for k, v in user_vals.items() if k not in ("Temp", "SB")))
+        t_grid = tuple(float(t) for t in np.arange(600, 921, 20))
+        sb_grid = tuple(float(s) for s in np.round(np.arange(0.30, 3.11, 0.15), 2))
+        grid_preds = predict_grid(bundle, base_key, t_grid, sb_grid)
         z_vals = grid_preds[z_metric].values.reshape(len(sb_grid), len(t_grid))
 
-        opt_idx = int(np.argmax(grid_preds[z_metric].values))
+        z_series = grid_preds[z_metric].values
+        opt_idx = int(np.argmax(z_series) if goal == "Maximum" else np.argmin(z_series))
         opt_sb = float(sb_grid[opt_idx // len(t_grid)])
         opt_t = int(t_grid[opt_idx % len(t_grid)])
-        opt_val = float(grid_preds[z_metric].iloc[opt_idx])
+        opt_val = float(z_series[opt_idx])
+        cur_val = float(res[z_metric])
+        improvement = (opt_val - cur_val) if goal == "Maximum" else (cur_val - opt_val)
 
-        z_unit = {"H2": "mol%", "LHV": "MJ/Nm³", "H2_CO": "mol/mol", "CO": "mol%"}[z_metric]
-        cscale = {"H2": "YlGnBu", "LHV": "OrRd", "H2_CO": "PuBuGn", "CO": "YlOrBr"}[z_metric]
+        z_unit = {"H2": "mol%", "LHV": "MJ/Nm³", "H2_CO": "mol/mol", "CO": "mol%", "CO2": "mol%"}[z_metric]
+        z_name = {"H2": "H₂", "LHV": "LHV", "H2_CO": "H₂/CO", "CO": "CO", "CO2": "CO₂"}[z_metric]
+        cscale = {"H2": "Tealgrn", "LHV": "OrRd", "H2_CO": "Blues", "CO": "YlOrBr", "CO2": "Greys"}[z_metric]
 
-        # Smart label placement so markers never clip near edges
         cur_pos = "bottom center" if sb_ratio > 2.6 else "top center"
         opt_pos = "top center" if opt_sb < 0.8 else "bottom center"
 
-        col_hm, col_opt = st.columns([2.55, 1.0], gap="medium")
+        col_hm, col_opt = st.columns([2.6, 1.0], gap="medium")
         with col_hm:
             fig_hm = go.Figure()
-            fig_hm.add_trace(
-                go.Contour(
-                    x=t_grid,
-                    y=sb_grid,
-                    z=z_vals,
-                    colorscale=cscale,
-                    contours=dict(
-                        coloring="heatmap",
-                        showlabels=True,
-                        labelfont=dict(size=10, color="#0F172A"),
-                    ),
-                    colorbar=dict(
-                        title=dict(text=z_unit, font=dict(color="#334155")),
-                        tickfont=dict(color="#334155"),
-                    ),
-                    hovertemplate="Temp: %{x:.0f} °C<br>S/B: %{y:.2f}<br>Predicted: %{z:.2f} " + z_unit + "<extra></extra>",
-                )
-            )
-            fig_hm.add_trace(
-                go.Scatter(
-                    x=[temp_c],
-                    y=[sb_ratio],
-                    mode="markers+text",
-                    name="Current Set Point",
-                    text=["<b>Current</b>"],
-                    textposition=cur_pos,
-                    textfont=dict(color="#0F172A", size=11),
-                    marker=dict(symbol="star", size=16, color="#E11D48", line=dict(color="#FFFFFF", width=2)),
-                )
-            )
-            fig_hm.add_trace(
-                go.Scatter(
-                    x=[opt_t],
-                    y=[opt_sb],
-                    mode="markers+text",
-                    name="Predicted Peak",
-                    text=["<b>Peak</b>"],
-                    textposition=opt_pos,
-                    textfont=dict(color="#064E3B", size=11),
-                    marker=dict(symbol="diamond", size=13, color="#10B981", line=dict(color="#FFFFFF", width=2)),
-                )
-            )
+            fig_hm.add_trace(go.Contour(
+                x=list(t_grid), y=list(sb_grid), z=z_vals,
+                colorscale=cscale,
+                contours=dict(coloring="heatmap", showlabels=True, labelfont=dict(size=10, color="#12231F")),
+                colorbar=dict(title=dict(text=z_unit), thickness=14),
+                hovertemplate="Temp: %{x:.0f} °C<br>S/B: %{y:.2f}<br>Predicted: %{z:.2f} " + z_unit + "<extra></extra>",
+            ))
+            fig_hm.add_trace(go.Scatter(
+                x=[temp_c], y=[sb_ratio], mode="markers+text", name="Current",
+                text=["<b>Current</b>"], textposition=cur_pos, textfont=dict(color="#12231F", size=11),
+                marker=dict(symbol="star", size=16, color="#D6452B", line=dict(color="#FFFFFF", width=2)),
+            ))
+            fig_hm.add_trace(go.Scatter(
+                x=[opt_t], y=[opt_sb], mode="markers+text", name=f"{goal} {z_name}",
+                text=[f"<b>{goal[:3]}</b>"], textposition=opt_pos, textfont=dict(color="#0B4F45", size=11),
+                marker=dict(symbol="diamond", size=13, color="#2EC4A9", line=dict(color="#FFFFFF", width=2)),
+            ))
             fig_hm.update_layout(
                 **PLOT_BASE_LAYOUT,
-                xaxis=dict(title="Gasifier Temperature (°C)", range=[590, 930], gridcolor="#E2E8F0"),
-                yaxis=dict(title="Steam-to-Biomass Ratio, S/B (kg/kg)", range=[0.18, 3.22], gridcolor="#E2E8F0"),
+                xaxis=dict(title="Gasifier temperature (°C)", range=[590, 930], gridcolor=GRID_LINE),
+                yaxis=dict(title="Steam-to-biomass ratio, S/B (kg/kg)", range=[0.18, 3.22], gridcolor=GRID_LINE),
                 legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
-                height=410,
-                margin=dict(l=12, r=12, t=38, b=12),
+                height=420, margin=dict(l=10, r=10, t=36, b=10),
             )
-            st.plotly_chart(fig_hm, use_container_width=True)
+            stretch(st.plotly_chart, fig_hm)
 
         with col_opt:
-            delta_val = max(0.0, opt_val - float(res[z_metric]))
-            st.markdown(
+            gain_sign = "+" if improvement >= 0 else "−"
+            html(
                 f"""
-                <div class="peak-panel">
-                    <div class="peak-title">🎯 Envelope Peak Finder</div>
-                    <div class="peak-row">Max predicted <strong>{z_metric}</strong>:</div>
-                    <div class="peak-big">{opt_val:.2f} <span style="font-size:0.85rem;color:#64748B;">{z_unit}</span></div>
-                    <div class="peak-row">🌡️ Optimal Temp: <strong>{opt_t} °C</strong></div>
-                    <div class="peak-row">💧 Optimal S/B: <strong>{opt_sb:.2f} kg/kg</strong></div>
-                    <div class="peak-row">🏭 Reactor: <strong>{"Fluidized Bed" if gasifier_type=="fluid" else "Fixed Bed"}</strong></div>
-                    <hr style="border:none;border-top:1px solid #E2E8F0;margin:0.65rem 0;">
-                    <div class="peak-row">
-                        Gain over current set point:<br>
-                        <strong style="color:#0284C7;font-family:'JetBrains Mono',monospace;">+{delta_val:.2f} {z_unit}</strong>
-                    </div>
+                <div class="peak">
+                    <div class="peak-title">{goal} {z_name} on this grid</div>
+                    <div class="peak-big">{opt_val:.2f} <small>{z_unit}</small></div>
+                    <div class="peak-row">Temperature: <b>{opt_t} °C</b></div>
+                    <div class="peak-row">S/B ratio: <b>{opt_sb:.2f} kg/kg</b></div>
+                    <div class="peak-row">Reactor: <b>{reactor_label}</b></div>
+                    <div class="peak-gain">Change from current set point<br>
+                        <b>{gain_sign}{abs(improvement):.2f} {z_unit}</b></div>
                 </div>
-                """,
-                unsafe_allow_html=True,
+                """
             )
-            st.button(
-                "⚡ Apply Optimal Set Point",
-                on_click=_set_operating_point,
-                args=(opt_t, opt_sb),
-                type="primary",
-                use_container_width=True,
+            stretch(
+                st.button, "Apply this set point",
+                on_click=_set_operating_point, args=(opt_t, opt_sb), type="primary", key="btn_apply_opt",
             )
 
-# --- TAB 2: 1D SENSITIVITY SWEEPS ---
+# --- SENSITIVITY ------------------------------------------------------------
 with tab_sens:
     c_t, c_sb = st.columns(2, gap="medium")
 
     with c_t:
-        with st.container(border=True):
-            st.markdown('<div class="card-title">🌡️ Temperature Sweep (Constant S/B)</div>', unsafe_allow_html=True)
-            temps = np.linspace(600, 920, 33)
-            df_t = predict_batch(bundle, [vals_to_row({**user_vals, "Temp": float(t)}) for t in temps])
+        with card():
+            card_head("Temperature sweep", f"S/B held at {sb_ratio:.2f}")
+            temps = tuple(float(t) for t in np.linspace(600, 920, 33))
+            df_t = predict_grid(bundle, base_key, temps, (float(sb_ratio),))
 
             fig_t = go.Figure()
             fig_t.add_trace(go.Scatter(
-                x=temps, y=df_t["H2"], mode="lines+markers", name="H₂ (mol%)",
+                x=df_t["Temp"], y=df_t["H2"], mode="lines+markers", name="H₂ (mol%)",
                 line=dict(color=COLORS["H2"], width=2.8), marker=dict(size=4),
             ))
             fig_t.add_trace(go.Scatter(
-                x=temps, y=df_t["CO"], mode="lines", name="CO (mol%)",
+                x=df_t["Temp"], y=df_t["CO"], mode="lines", name="CO (mol%)",
                 line=dict(color=COLORS["CO"], width=2.2),
             ))
             fig_t.add_trace(go.Scatter(
-                x=temps, y=df_t["LHV"], mode="lines", name="LHV (MJ/Nm³)", yaxis="y2",
+                x=df_t["Temp"], y=df_t["LHV"], mode="lines", name="LHV (MJ/Nm³)", yaxis="y2",
                 line=dict(color=COLORS["LHV"], width=2.4, dash="dot"),
             ))
             fig_t.add_vline(
-                x=temp_c, line_dash="dash", line_color="#0284C7",
-                annotation_text=f" {temp_c} °C", annotation_position="top left",
-                annotation_font_color="#0284C7",
+                x=temp_c, line_dash="dash", line_color="#2B6CB0",
+                annotation_text=f" {temp_c} °C", annotation_position="top left", annotation_font_color="#2B6CB0",
             )
             fig_t.update_layout(
                 **PLOT_BASE_LAYOUT,
-                xaxis=dict(title="Temperature (°C)", gridcolor="#E2E8F0"),
-                yaxis=dict(title="Gas Concentration (mole %)", gridcolor="#E2E8F0"),
+                xaxis=dict(title="Temperature (°C)", gridcolor=GRID_LINE),
+                yaxis=dict(title="Gas concentration (mol%)", gridcolor=GRID_LINE),
                 yaxis2=dict(
                     title=dict(text="LHV (MJ/Nm³)", font=dict(color=COLORS["LHV"])),
-                    overlaying="y", side="right", showgrid=False,
-                    tickfont=dict(color=COLORS["LHV"]),
+                    overlaying="y", side="right", showgrid=False, tickfont=dict(color=COLORS["LHV"]),
                 ),
                 legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
-                hovermode="x unified",
-                height=370,
-                margin=dict(l=12, r=12, t=42, b=12),
+                hovermode="x unified", height=380, margin=dict(l=10, r=10, t=40, b=10),
             )
-            st.plotly_chart(fig_t, use_container_width=True)
+            stretch(st.plotly_chart, fig_t)
 
     with c_sb:
-        with st.container(border=True):
-            st.markdown('<div class="card-title">💧 Steam-to-Biomass (S/B) Sweep (WGS Shift)</div>', unsafe_allow_html=True)
-            sbs = np.linspace(0.3, 3.1, 29)
-            df_sb = predict_batch(bundle, [vals_to_row({**user_vals, "SB": float(sb)}) for sb in sbs])
+        with card():
+            card_head("Steam-to-biomass sweep", f"Temperature held at {temp_c} °C. Shows the water-gas shift effect.")
+            sbs = tuple(float(s) for s in np.linspace(0.3, 3.1, 29))
+            df_sb = predict_grid(bundle, base_key, (float(temp_c),), sbs)
 
             fig_s = go.Figure()
             fig_s.add_trace(go.Scatter(
-                x=sbs, y=df_sb["H2"], mode="lines+markers", name="H₂ (mol%)",
+                x=df_sb["SB"], y=df_sb["H2"], mode="lines+markers", name="H₂ (mol%)",
                 line=dict(color=COLORS["H2"], width=2.8), marker=dict(size=4),
             ))
             fig_s.add_trace(go.Scatter(
-                x=sbs, y=df_sb["CO"], mode="lines+markers", name="CO (mol%)",
+                x=df_sb["SB"], y=df_sb["CO"], mode="lines+markers", name="CO (mol%)",
                 line=dict(color=COLORS["CO"], width=2.2), marker=dict(size=4, symbol="square"),
             ))
             fig_s.add_trace(go.Scatter(
-                x=sbs, y=df_sb["CO2"], mode="lines", name="CO₂ (mol%)",
+                x=df_sb["SB"], y=df_sb["CO2"], mode="lines", name="CO₂ (mol%)",
                 line=dict(color=COLORS["CO2"], width=2.0, dash="dash"),
             ))
             fig_s.add_vline(
-                x=sb_ratio, line_dash="dash", line_color="#0284C7",
-                annotation_text=f" S/B = {sb_ratio:.2f}", annotation_position="top left",
-                annotation_font_color="#0284C7",
+                x=sb_ratio, line_dash="dash", line_color="#2B6CB0",
+                annotation_text=f" S/B {sb_ratio:.2f}", annotation_position="top left", annotation_font_color="#2B6CB0",
             )
             fig_s.update_layout(
                 **PLOT_BASE_LAYOUT,
-                xaxis=dict(title="Steam-to-Biomass Ratio, S/B (kg/kg)", gridcolor="#E2E8F0"),
-                yaxis=dict(title="Dry Gas Concentration (mole %)", gridcolor="#E2E8F0"),
+                xaxis=dict(title="Steam-to-biomass ratio, S/B (kg/kg)", gridcolor=GRID_LINE),
+                yaxis=dict(title="Dry gas concentration (mol%)", gridcolor=GRID_LINE),
                 legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
-                hovermode="x unified",
-                height=370,
-                margin=dict(l=12, r=12, t=42, b=12),
+                hovermode="x unified", height=380, margin=dict(l=10, r=10, t=40, b=10),
             )
-            st.plotly_chart(fig_s, use_container_width=True)
+            stretch(st.plotly_chart, fig_s)
 
-# --- TAB 3: STAGE 2 DIAGNOSTICS ---
+# --- COMPARE SCENARIOS ------------------------------------------------------
+with tab_cmp:
+    pinned = st.session_state.pinned
+    if not pinned:
+        with card():
+            card_head(
+                "No scenarios pinned yet",
+                "Set the inputs you want to test, then press “Pin this scenario” at the top right. "
+                "Pin up to six runs to compare them side by side.",
+            )
+    else:
+        pin_df = pd.DataFrame(pinned)
+        with card():
+            top_l, top_r = st.columns([3, 1])
+            with top_l:
+                card_head(f"{len(pinned)} pinned scenario{'s' if len(pinned) != 1 else ''}", "Predicted gas composition for each pinned run")
+            with top_r:
+                stretch(st.button, "Clear all pins", on_click=_clear_pins, key="btn_clear")
+
+            fig_cmp = go.Figure()
+            for i, row in pin_df.iterrows():
+                fig_cmp.add_trace(go.Bar(
+                    x=["H₂", "CO", "CO₂", "CH₄"],
+                    y=[row["H2 (mol%)"], row["CO (mol%)"], row["CO2 (mol%)"], row["CH4 (mol%)"]],
+                    name=row["Scenario"],
+                    marker=dict(color=SCENARIO_COLORS[i % len(SCENARIO_COLORS)]),
+                    hovertemplate=row["Scenario"] + "<br>%{x}: %{y:.2f} mol%<extra></extra>",
+                ))
+            fig_cmp.update_layout(
+                **PLOT_BASE_LAYOUT,
+                barmode="group", bargap=0.25,
+                yaxis=dict(title="Concentration (mol%)", gridcolor=GRID_LINE),
+                legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0),
+                height=360, margin=dict(l=10, r=10, t=50, b=10),
+            )
+            stretch(st.plotly_chart, fig_cmp)
+
+        with card():
+            card_head("Scenario table")
+            stretch(st.dataframe, pin_df, hide_index=True)
+            stretch(
+                st.download_button, "Export scenarios as CSV",
+                data=pin_df.to_csv(index=False).encode("utf-8"),
+                file_name="syngas_scenarios.csv", mime="text/csv", key="dl_pins",
+            )
+
+# --- MODEL DIAGNOSTICS ------------------------------------------------------
 with tab_diag:
+    html(
+        """
+        <div class="stats">
+            <div class="stat"><div class="k">Training experiments</div><div class="v">103</div></div>
+            <div class="stat"><div class="k">H₂ test R²</div><div class="v">0.706</div></div>
+            <div class="stat"><div class="k">RMSE reduction vs linear</div><div class="v">9.55%</div></div>
+            <div class="stat"><div class="k">MAE reduction vs linear</div><div class="v">19.82%</div></div>
+        </div>
+        """
+    )
     comp_path = find_file("model_comparison.csv")
     if comp_path:
-        with st.container(border=True):
-            st.markdown('<div class="card-title">📋 Stage 2 Held-Out Test Performance (H₂ Model)</div>', unsafe_allow_html=True)
-            st.dataframe(pd.read_csv(comp_path), use_container_width=True, hide_index=True)
+        with card():
+            card_head("Held-out test performance", "H₂ model, 20% test split")
+            stretch(st.dataframe, pd.read_csv(comp_path), hide_index=True)
 
     d1, d2 = st.columns(2, gap="medium")
     parity_img = find_file("parity_and_residual_plots.png")
     perm_img = find_file("permutation_importance.png")
     with d1:
         if parity_img:
-            with st.container(border=True):
-                st.image(str(parity_img), caption="Parity & Residual Plots (Optimized GBR)", use_container_width=True)
+            with card():
+                show_image(str(parity_img), "Parity and residual plots (optimized GBR)")
     with d2:
         if perm_img:
-            with st.container(border=True):
-                st.image(str(perm_img), caption="Permutation Feature Importance (Held-Out Test Set)", use_container_width=True)
+            with card():
+                show_image(str(perm_img), "Permutation feature importance (held-out test set)")
 
     if not comp_path and not parity_img and not perm_img:
-        st.info("Place `model_comparison.csv`, `parity_and_residual_plots.png`, and `permutation_importance.png` in the repo root or `stage2_outputs/`.")
+        st.info(
+            "Place `model_comparison.csv`, `parity_and_residual_plots.png` and "
+            "`permutation_importance.png` in the repo root or in `stage2_outputs/` to show the Stage 2 diagnostics here."
+        )
 
-# --- TAB 4: REACTION ENGINEERING INTERPRETATION ---
+# --- REACTION BASIS ---------------------------------------------------------
 with tab_chem:
     r1, r2 = st.columns(2, gap="medium")
     with r1:
-        with st.container(border=True):
-            st.markdown(r"##### 1. Temperature Dominance (+3.30 mol% RMSE Driver)")
+        with card():
+            st.markdown(r"##### 1. Temperature dominance (+3.30 mol% RMSE driver)")
             st.markdown(
                 r"""
                 Higher reactor temperatures favor **endothermic** $\text{H}_2$-generating reactions, driving strong $\text{H}_2$ gains above $750\,^\circ\text{C}$:
-                - **Char-Steam Gasification:** $\text{C} + \text{H}_2\text{O} \rightarrow \text{CO} + \text{H}_2 \quad (\Delta H^\circ = +131\text{ kJ/mol})$
-                - **Methane Steam Reforming:** $\text{CH}_4 + \text{H}_2\text{O} \rightarrow \text{CO} + 3\text{H}_2 \quad (\Delta H^\circ = +206\text{ kJ/mol})$
-                - **Thermal Tar Cracking:** Heavy aromatics crack into light $\text{H}_2$, $\text{CO}$, and $\text{CH}_4$.
+                - **Char-steam gasification:** $\text{C} + \text{H}_2\text{O} \rightarrow \text{CO} + \text{H}_2 \quad (\Delta H^\circ = +131\text{ kJ/mol})$
+                - **Methane steam reforming:** $\text{CH}_4 + \text{H}_2\text{O} \rightarrow \text{CO} + 3\text{H}_2 \quad (\Delta H^\circ = +206\text{ kJ/mol})$
+                - **Thermal tar cracking:** heavy aromatics crack into light $\text{H}_2$, $\text{CO}$, and $\text{CH}_4$.
                 """
             )
     with r2:
-        with st.container(border=True):
-            st.markdown(r"##### 2. Steam-to-Biomass ($S/B$) & Water-Gas Shift")
+        with card():
+            st.markdown(r"##### 2. Steam-to-biomass ($S/B$) and water-gas shift")
             st.markdown(
                 r"""
-                Increasing $S/B$ raises steam partial pressure, shifting the moderately exothermic **Water-Gas Shift (WGS)** equilibrium forward:
-                - **WGS Reaction:** $\text{CO} + \text{H}_2\text{O} \rightleftharpoons \text{CO}_2 + \text{H}_2 \quad (\Delta H^\circ = -41\text{ kJ/mol})$
+                Increasing $S/B$ raises steam partial pressure, shifting the moderately exothermic **water-gas shift (WGS)** equilibrium forward:
+                - **WGS reaction:** $\text{CO} + \text{H}_2\text{O} \rightleftharpoons \text{CO}_2 + \text{H}_2 \quad (\Delta H^\circ = -41\text{ kJ/mol})$
                 - Converts $\text{CO}$ into additional $\text{H}_2$ and $\text{CO}_2$, boosting the $\text{H}_2/\text{CO}$ ratio.
                 - Above $S/B \approx 1.8\text{–}2.0$, excess sensible heat load cools the bed and flattens marginal gains.
                 """
@@ -1143,21 +1197,26 @@ with tab_chem:
 
     r3, r4 = st.columns(2, gap="medium")
     with r3:
-        with st.container(border=True):
-            st.markdown(r"##### 3. Feedstock Carbon & Volatile Matter")
+        with card():
+            st.markdown(r"##### 3. Feedstock carbon and volatile matter")
             st.markdown(
                 r"""
-                - **Ultimate Carbon ($\text{C}$):** Sets the stoichiometric carbon pool for steam reforming and Boudouard ($\text{C} + \text{CO}_2 \rightleftharpoons 2\text{CO}$) pathways.
-                - **Volatile Matter (VM):** Promotes rapid devolatilization into light hydrocarbons that reform into $\text{H}_2$ and $\text{CO}$.
-                - **STP LHV Formula:** $\text{LHV} = 0.1078\,y_{\text{H}_2} + 0.1263\,y_{\text{CO}} + 0.3581\,y_{\text{CH}_4}\;\text{MJ/Nm}^3$
+                - **Ultimate carbon ($\text{C}$):** sets the stoichiometric carbon pool for steam reforming and Boudouard ($\text{C} + \text{CO}_2 \rightleftharpoons 2\text{CO}$) pathways.
+                - **Volatile matter (VM):** promotes rapid devolatilization into light hydrocarbons that reform into $\text{H}_2$ and $\text{CO}$.
+                - **STP LHV formula:** $\text{LHV} = 0.1078\,y_{\text{H}_2} + 0.1263\,y_{\text{CO}} + 0.3581\,y_{\text{CH}_4}\;\text{MJ/Nm}^3$
                 """
             )
     with r4:
-        with st.container(border=True):
-            st.markdown(r"##### 4. Why Tuned GBR Outperforms Linear Regression")
+        with card():
+            st.markdown(r"##### 4. Why tuned GBR outperforms linear regression")
             st.markdown(
                 r"""
-                - Coupled equilibrium shifts, tar cracking kinetics, and **fluidized-bed vs. fixed-bed** heat/mass transfer regimes create strong nonlinear interactions.
-                - Ordinary Least Squares (OLS) cannot capture these boundaries, explaining why tuned **Gradient Boosting Regression** achieves a **9.55% RMSE** and **19.82% MAE** reduction ($R^2 = 0.7059$).
+                - Coupled equilibrium shifts, tar cracking kinetics, and **fluidized-bed vs. fixed-bed** heat and mass transfer regimes create strong nonlinear interactions.
+                - Ordinary least squares (OLS) cannot capture these boundaries, which is why tuned **gradient boosting regression** achieves a **9.55% RMSE** and **19.82% MAE** reduction ($R^2 = 0.7059$).
                 """
             )
+
+html(
+    '<div class="foot">Department of Chemical Engineering, UET Lahore. '
+    "Muhammad Zain (2023-CH-268) and Hamna Mazher (2023-CH-240). Submitted to Dr. Zohaib Atiq.</div>"
+)
